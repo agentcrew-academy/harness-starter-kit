@@ -9,10 +9,13 @@ FAIL=0
 
 MATCHER=$(jq -r '.plugins[] | select(.name=="block-outgoing-comms") | .hooks.PreToolUse[0].matcher' "$ROOT/.claude-plugin/marketplace.json")
 [ -n "$MATCHER" ] && [ "$MATCHER" != null ] || { echo "FAIL no matcher in marketplace.json"; exit 1; }
-for N in mcp__google-workspace__gmail_send mcp__claude_ai_Slack__slack_send_message mcp__line-bot__push_text_message mcp__x__gmail_reply; do
+for N in mcp__google-workspace__gmail_send mcp__claude_ai_Slack__slack_send_message mcp__line-bot__push_text_message mcp__x__gmail_reply \
+    mcp__slack__chat_postMessage mcp__telegram__sendMessage mcp__reddit__create_post mcp__twitter__post_tweet mcp__x__share \
+    mcp__forum__submit_post mcp__github__add_issue_comment mcp__x__SendEmail; do
   echo "$N" | grep -Eq "$MATCHER" || { echo "FAIL matcher misses $N"; FAIL=1; }
 done
-for N in mcp__claude_ai_Slack__slack_read_channel mcp__x__get_sender_info mcp__gmail__list_sent Bash; do
+for N in mcp__claude_ai_Slack__slack_read_channel mcp__x__get_sender_info mcp__gmail__list_sent Bash \
+    mcp__reddit__get_posts mcp__github__list_comments mcp__slack__search_messages mcp__gmail__read_message mcp__reddit__get_post_comments; do
   echo "$N" | grep -Eq "$MATCHER" && { echo "FAIL matcher wrongly catches $N"; FAIL=1; }
 done
 

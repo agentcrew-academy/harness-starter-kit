@@ -15,7 +15,7 @@ With the manifest, a later step — a closure/checkpoint skill, or a script you 
 **Claude Code build** (`claude-code/write-manifest.sh`), per `Write`/`Edit`/`MultiEdit`/`NotebookEdit` call:
 
 - `write-manifests/<session-id>.list` — every distinct file path touched, one per line
-- `edit-logs/<session-id>.jsonl` — one JSON line per edit: `{"f": "<path>", "op": "edit", "old": "...", "new": "...", "all": false}` for `Edit`/`MultiEdit`, or `{"f": "<path>", "op": "write"}` for a whole-file `Write`
+- `edit-logs/<session-id>.jsonl` — one JSON line per edit: `{"f": "<path>", "op": "edit", "old": "...", "new": "...", "all": false}` for `Edit`/`MultiEdit`, or `{"f": "<path>", "op": "write"}` for a whole-file `Write` (and for edits masked as described under Housekeeping)
 
 **Codex build** (`codex/write-manifest.sh`), per `apply_patch`/`Write`/`Edit`/`MultiEdit` call:
 
@@ -31,4 +31,9 @@ Given a session id and a file that might also have been touched by another sessi
 
 ## Housekeeping
 
-Neither script prunes old manifests or edit logs. If you want to cap how much accumulates under `~/.claude/state/` or `~/.codex/state/`, add your own cleanup (for example, delete files older than N days) — that's deliberately left out here since retention needs vary by how you use sessions.
+The Claude Code build keeps the edit logs small and private on its own:
+
+- Files are created `0600`, and on every run it deletes manifests and edit logs (from any session) that haven't been touched for 14 days. Change the window with `WRITE_MANIFEST_KEEP_DAYS=<days>` in the hook's environment.
+- An `Edit`/`MultiEdit` whose old or new text looks like a credential (API-key prefixes such as `sk-`, `ghp_`, `AKIA`, `xox?-`, `AIza`, private-key headers, or `api_key=`/`token:`/`password=` followed by a long value) is not copied into the log. It is recorded as `{"f": "<path>", "op": "write", "redacted": true}`, which makes `stage-own-edits.sh` hold that file for a human instead of replaying it.
+
+The Codex build only stores paths and does not prune; delete old files under `~/.codex/state/write-manifests/` yourself if they pile up. Without `jq` it skips logging quietly rather than failing every edit.

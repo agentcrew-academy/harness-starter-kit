@@ -11,7 +11,8 @@
 set -uo pipefail
 
 if ! command -v jq >/dev/null 2>&1; then
-  printf '{}\n'
+  # No jq: block anyway (fail closed); a silent pass would let the message go out unseen.
+  printf '%s\n' '{"decision":"block","reason":"Outgoing message (jq is missing, so the tool name is not shown). Show the draft to the user and let them send it."}'
   exit 0
 fi
 

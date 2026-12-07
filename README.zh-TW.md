@@ -103,7 +103,7 @@
 
 如果你的 AI 能寄信、在聊天軟體發訊息、或發文，你會希望訊息送出去之前先讓你看過。
 
-這個 hook 不是禁止送出，而是**先問你**：它會暫停，告訴你哪個工具即將送出東西，等你點頭才繼續。就算 Claude Code 開著 auto 模式，這個提問還是會跳出來。它靠工具名稱判斷：名稱裡有 send、reply、forward、broadcast、publish、schedule 或 push，就會問你。你的電腦上要有 `jq`；沒有的話它什麼都不做，直接放行。
+這個 hook 不是禁止送出，而是**先問你**：它會暫停，告訴你哪個工具即將送出東西，等你點頭才繼續。就算 Claude Code 開著 auto 模式，這個提問還是會跳出來。它靠工具名稱判斷：名稱裡有 send、reply、forward、broadcast、publish、schedule、push、submit、tweet 或 share（大小寫都算，`sendMessage` 也算），或名稱以 post、comment、message 開頭（`post_tweet`、`chat_postMessage`），或是 create／add 加上 post、comment、message、reply、tweet（`create_post`、`add_issue_comment`），就會問你。你的電腦上要有 `jq`；沒有的話它照樣會問，只是不顯示工具名稱。**裝完之後，請 AI 列出它能用來寄送東西的工具，逐一對照上面的規則，確認每個都會被攔到**：用別種方式命名的工具（例如 `mcp__x__dm_user`）攔不到，要把它的完整名稱加進 matcher。
 
 它只管以 MCP 工具接進 Claude Code 的東西（信箱和聊天軟體最常見的接法）。Codex 沒辦法停下來等你點頭，所以在 Codex 裡它會擋下每一次送出，訊息由你自己送。
 
@@ -127,7 +127,7 @@
 
 **lint** 是自動幫你挑出小毛病的檢查工具，名字來自洗衣機的濾網，專門把衣服上的棉絮挑出來。程式碼裡它會抓多打的空格、宣告了卻沒用到的變數這類小問題。
 
-檢查指令要寫在檔案裡（判斷失敗與通過的文字是選填設定）。因為只有你知道自己的專案該跑哪個指令，所以它不放在 plugin 裡：請手動複製進去，或請 Claude Code、Codex 照這個 repo 裡的說明幫你設定。
+檢查指令要寫在檔案裡（判斷失敗與通過的文字是選填設定）。因為只有你知道自己的專案該跑哪個指令，所以它不放在 plugin 裡：請手動複製進去，或請 Claude Code、Codex 照這個 repo 裡的說明幫你設定。註冊時放在那個專案自己的 `.claude/settings.json`（Codex 是專案裡的 `.codex/hooks.json`），不要放進使用者層級的設定：放在那裡，每個資料夾每次收工都會跑這一個專案的檢查。範例檔把它放在另一個 `_project_…` 欄位，就是這個原因。
 
 程式碼裡有一段判斷千萬不要刪。沒有那段的話，遇到修不好的錯誤，AI 會陷入「想收工、被擋、再想收工、又被擋」的無限迴圈，整個卡死。我留了註解說明。
 
