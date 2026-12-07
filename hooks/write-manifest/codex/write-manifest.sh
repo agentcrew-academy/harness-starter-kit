@@ -25,6 +25,9 @@ umask 077
 # stage the whole thing.
 
 input="$(cat)"
+# Without jq, set -e would turn the first $(jq ...) into exit 127, which Codex
+# reports as a hook failure on every edit. This hook only records; skip quietly.
+command -v jq >/dev/null 2>&1 || exit 0
 tool="$(printf '%s' "$input" | jq -r '.tool_name // ""')"
 sid="$(printf '%s' "$input" | jq -r '.session_id // .thread_id // .turn_id // ""')"
 cwd="$(printf '%s' "$input" | jq -r '.cwd // ""')"
@@ -64,7 +67,9 @@ while IFS= read -r p; do
   [ -z "$p" ] && continue
   case "$p" in
     /*) ;;
-    ~/*) p="$HOME/${p#~/}" ;;
+    # Quoted on purpose: an unquoted ~/* pattern is itself tilde-expanded to
+    # $HOME/*, so a literal "~/notes/a.md" from a patch header never matched.
+    '~/'*) p="$HOME/${p#'~/'}" ;;
     *) p="${cwd:-$PWD}/$p" ;;
   esac
   grep -qxF -- "$p" "$list" 2>/dev/null || printf '%s\n' "$p" >> "$list"

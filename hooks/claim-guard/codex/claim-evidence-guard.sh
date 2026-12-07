@@ -33,6 +33,9 @@ if [ -z "$last_message" ]; then
 fi
 # Quoted text is mention, not claim: drop 「…」 and `…` spans before matching
 last_message="$(printf '%s' "$last_message" | LC_ALL=en_US.UTF-8 sed -E 's/「[^」]*」//g; s/`[^`]*`//g')"
+# Hedges are the honest form, not a claim: delete only the hedge phrase itself ("not yet verified",
+# "未驗證", "there is no need to"), so a real claim elsewhere on the same line still counts.
+last_message="$(printf '%s' "$last_message" | LC_ALL=en_US.UTF-8 perl -Mutf8 -CSD -pe 's/未實跑|未證實|未驗證|沒有跑|沒跑|讀碼推演|推演|not (?:yet )?(?:been )?(?:run|verified|tested|confirmed)|unverified|untested|there (?:is|was) no (?:need|reason|point|rush)\b//gi' 2>/dev/null || printf '%s' "$last_message")"
 
 verify_triggers='verified|confirmed|all passing|tests? pass|build passes|all green|works now|working now|deployed and verified|驗證通過|測試通過|驗證無誤|實測通過|實測有效|全數通過|建置通過|跑通|已驗證|確認無誤'
 if printf '%s' "$last_message" | grep -iqE "$verify_triggers" && [ ! -s "$verify_ledger" ]; then

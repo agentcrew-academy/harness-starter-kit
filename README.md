@@ -91,7 +91,7 @@ Install both scripts together or it silently stops working (the plugin does). It
 
 ### block-outgoing-comms: asks you before anything goes out
 
-This hook doesn't forbid sending. It **asks you first**: it pauses, names the tool about to send, and waits for your yes, even in Claude Code's auto mode. It decides by the tool's name: send, reply, forward, broadcast, publish, schedule or push in the name means you get asked. It covers tools connected as MCP tools (the usual way email and chat apps plug in), and needs `jq`; without it, it lets the call through. Codex can't pause for a yes, so there it stops every send and you send the message yourself.
+This hook doesn't forbid sending. It **asks you first**: it pauses, names the tool about to send, and waits for your yes, even in Claude Code's auto mode. It decides by the tool's name: send, reply, forward, broadcast, publish, schedule, push, submit, tweet or share in the name (any case, `sendMessage` too), a name that starts with post, comment or message (`post_tweet`, `chat_postMessage`), or create/add plus post, comment, message, reply or tweet (`create_post`, `add_issue_comment`) means you get asked. It covers tools connected as MCP tools (the usual way email and chat apps plug in), and needs `jq`; without it, it still asks, just without naming the tool. **After installing, list the tools you use to send things (ask the AI to list its MCP tools) and check each one against this rule**: a tool named in some other way (say `mcp__x__dm_user`) is not caught, and you need to add its exact name to the matcher. Codex can't pause for a yes, so there it stops every send and you send the message yourself.
 
 ### write-manifest: keeps a receipt of which files this session touched
 
@@ -109,7 +109,7 @@ It follows the official Unicode definition of emoji (the worldwide standard for 
 
 You give it a check command, and it runs it when the AI tries to wrap up. If the check fails, the errors go back and the AI must fix them first. The command can be a code checker, a spell checker, or your own script. (A **lint** tool is an automatic checker for small problems, named after a washing machine's lint filter.)
 
-You set the command in the file (the failure and pass text are optional). Only you know which command fits your project, so it isn't in the plugin: copy it in by hand, or ask Claude Code or Codex to set it up from this repo's instructions.
+You set the command in the file (the failure and pass text are optional). Only you know which command fits your project, so it isn't in the plugin: copy it in by hand, or ask Claude Code or Codex to set it up from this repo's instructions. Register it in the project's own `.claude/settings.json` (Codex: the project's `.codex/hooks.json`), not your user-level settings: there it would run that one project's check at the end of every turn in every folder. The example files show it under a separate `_project_…` key for this reason.
 
 Never delete the loop guard in the code: without it, an error the AI can't fix traps it in an endless try-block-retry loop. A comment explains it.
 

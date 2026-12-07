@@ -124,7 +124,8 @@ def collect(tool_input):
         v = tool_input.get(key)
         if isinstance(v, str):
             parts.append(v)
-    for edit in tool_input.get("edits", []) or []:
+    edits = tool_input.get("edits")
+    for edit in edits if isinstance(edits, list) else []:
         if isinstance(edit, dict) and isinstance(edit.get("new_string"), str):
             parts.append(edit["new_string"])
     return "\n".join(parts)
@@ -136,8 +137,16 @@ def main():
     except Exception:
         sys.exit(0)
 
-    tool_input = payload.get("tool_input") or {}
-    path = tool_input.get("file_path") or ""
+    # Malformed or unexpected payload shapes are not ours to judge: let the
+    # write through instead of crashing with a traceback on every call.
+    if not isinstance(payload, dict):
+        sys.exit(0)
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        sys.exit(0)
+    path = tool_input.get("file_path")
+    if not isinstance(path, str):
+        path = ""
 
     # Transcripts and raw external input being archived as-is are not blocked
     if re.search(r"(逐字稿|transcript|/_archive/|\.srt$|\.vtt$)", path):

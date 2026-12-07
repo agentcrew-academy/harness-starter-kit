@@ -13,7 +13,7 @@
         ]
       },
       {
-        "matcher": "^mcp__.*__(.*_)?(send|reply|forward|broadcast|publish|schedule|push)(_.*)?$",
+        "matcher": "^mcp__.+__(.*(_|[a-z]))?([Ss]end|[Rr]eply|[Ff]orward|[Bb]roadcast|[Pp]ublish|[Ss]chedule|[Pp]ush|[Ss]ubmit|[Tt]weet|[Ss]hare)([_A-Z].*)?$|^mcp__.+__(chat_)?([Pp]ost|[Cc]omment|[Mm]essage)([_A-Z].*)?$|^mcp__.+__(.*_)?([Cc]reate|[Aa]dd|[Nn]ew|[Ww]rite)_?(.*_)?([Pp]ost|[Cc]omment|[Mm]essage|[Rr]eply|[Tt]weet)s?([_A-Z].*)?$",
         "hooks": [
           {
             "type": "command",
@@ -49,12 +49,6 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/claim-evidence-guard.sh"
-          },
-          {
-            "type": "command",
-            "command": "LINT_CMD='npm run lint' FAIL_PATTERN='[1-9][0-9]* error' ~/.claude/hooks/lint-gate.sh",
-            "timeout": 30,
-            "statusMessage": "Running end-of-session checks..."
           }
         ]
       }
@@ -69,5 +63,22 @@
         ]
       }
     ]
+  },
+  "_comment_lint_gate": "lint-gate is deliberately NOT in the user-level hooks above: its check command belongs to one project, and in ~/.claude/settings.json it would run (e.g. npm run lint) at the end of every turn in every folder. Put the block under _project_settings_lint_gate into <your-project>/.claude/settings.json instead, with that project's own LINT_CMD.",
+  "_project_settings_lint_gate": {
+    "hooks": {
+      "Stop": [
+        {
+          "hooks": [
+            {
+              "type": "command",
+              "command": "LINT_CMD='npm run lint' FAIL_PATTERN='[1-9][0-9]* error' ~/.claude/hooks/lint-gate.sh",
+              "timeout": 30,
+              "statusMessage": "Running end-of-session checks..."
+            }
+          ]
+        }
+      ]
+    }
   }
 }

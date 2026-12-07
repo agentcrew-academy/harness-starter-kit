@@ -55,7 +55,7 @@
       "hooks": {
         "PreToolUse": [
           {
-            "matcher": "^mcp__.*__(.*_)?(send|reply|forward|broadcast|publish|schedule|push)(_.*)?$",
+            "matcher": "^mcp__.+__(.*(_|[a-z]))?([Ss]end|[Rr]eply|[Ff]orward|[Bb]roadcast|[Pp]ublish|[Ss]chedule|[Pp]ush|[Ss]ubmit|[Tt]weet|[Ss]hare)([_A-Z].*)?$|^mcp__.+__(chat_)?([Pp]ost|[Cc]omment|[Mm]essage)([_A-Z].*)?$|^mcp__.+__(.*_)?([Cc]reate|[Aa]dd|[Nn]ew|[Ww]rite)_?(.*_)?([Pp]ost|[Cc]omment|[Mm]essage|[Rr]eply|[Tt]weet)s?([_A-Z].*)?$",
             "hooks": [
               {
                 "type": "command",

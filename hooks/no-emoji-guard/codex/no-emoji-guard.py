@@ -111,7 +111,8 @@ def collect(tool_input):
         v = tool_input.get(key)
         if isinstance(v, str):
             parts.append(v)
-    for edit in tool_input.get("edits", []) or []:
+    edits = tool_input.get("edits")
+    for edit in edits if isinstance(edits, list) else []:
         if isinstance(edit, dict) and isinstance(edit.get("new_string"), str):
             parts.append(edit["new_string"])
     return "\n".join(parts)
@@ -123,6 +124,10 @@ def main():
     except Exception:
         sys.exit(0)
 
+    # Malformed or unexpected payload shapes are not ours to judge: let the
+    # write through instead of crashing with a traceback on every call.
+    if not isinstance(payload, dict):
+        sys.exit(0)
     tool_name = payload.get("tool_name") or ""
     if tool_name not in {"Write", "Edit", "MultiEdit", "apply_patch", "Bash", "exec", "shell"}:
         sys.exit(0)
@@ -130,6 +135,8 @@ def main():
     tool_input = payload.get("tool_input") or {}
     if isinstance(tool_input, str):
         tool_input = {"patch": tool_input}
+    if not isinstance(tool_input, dict):
+        sys.exit(0)
 
     exempt_path = r"(逐字稿|transcript|/_archive/|\.srt$|\.vtt$)"
 
@@ -138,7 +145,7 @@ def main():
         # Only added lines are scanned -- scanning the whole diff would also block a patch that
         # is removing emoji.
         command = tool_input.get("command") or ""
-        if "apply_patch" not in command:
+        if not isinstance(command, str) or "apply_patch" not in command:
             sys.exit(0)
         cwd = payload.get("cwd") or ""
         patch_paths = [
@@ -155,6 +162,8 @@ def main():
         )
     else:
         path = tool_input.get("file_path") or tool_input.get("path") or ""
+        if not isinstance(path, str):
+            path = ""
 
         # Transcripts and raw external input being archived as-is are not blocked
         if re.search(exempt_path, path):

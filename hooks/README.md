@@ -29,8 +29,8 @@ The event names are **the same** (`PreToolUse`, `PostToolUse`, `Stop`, `SessionS
 | This turn's identifier | `session_id` | **`turn_id`** (safest to write `.turn_id // .session_id` and try both) |
 | Tool names in the matcher | `Write`/`Edit`/`MultiEdit`/`Bash`/`WebFetch` | editing a file is `apply_patch`, running a command is `exec`/`shell`/`exec_command`, fetching a page is `web_fetch` |
 | Project directory | env var `CLAUDE_PROJECT_DIR` | doesn't exist — read `cwd` from the payload instead |
-| What to output when allowing something | just exit quietly | **print `{}`** — printing nothing gets treated as an anomaly |
-| How to express a block | `exit 2` + a message to stderr | print `{"decision":"block","reason":"..."}` |
+| What to output when allowing something | just exit quietly | most events: exit 0 with no output counts as success. **`Stop` and `SubagentStop` expect JSON on stdout when they exit 0** (plain text is invalid there), so the hooks here print `{}` to be safe |
+| How to express a block | `exit 2` + a message to stderr; on `Stop` prefer `{"decision":"block","reason":"..."}` on stdout (exit 2 whose stderr mentions "No such file" is read as a missing script and doesn't block) | print `{"decision":"block","reason":"..."}` |
 | Trust mechanism | none | a hook has to be trusted before it runs; the first activation needs confirmation |
 
 Codex also has `PostCompact`; Claude Code has `PreCompact`, `SessionEnd`, and `Notification`. Each side has events the other doesn't — check that the one you want actually exists before you wire it up.

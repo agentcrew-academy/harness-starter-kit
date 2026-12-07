@@ -58,10 +58,17 @@ if [ -n "$PASS_PATTERN" ]; then
 fi
 
 if echo "$out" | grep -qE "$FAIL_PATTERN"; then
-  {
-    echo "Pre-completion check failed (${LINT_CMD}). Fix it before ending this turn:"
-    echo "$out" | grep -E "$FAIL_PATTERN" | head -20
-  } >&2
+  reason="Pre-completion check failed (${LINT_CMD}). Fix it before ending this turn:
+$(echo "$out" | grep -E "$FAIL_PATTERN" | head -20)"
+  # Block with decision JSON on stdout, not exit 2 + stderr: on Stop, Claude
+  # Code treats "exit 2, blank stdout, stderr mentioning 'No such file' or
+  # \"can't open\"" as a missing hook script and does NOT block -- and lint
+  # output says exactly that whenever a file it was pointed at is gone.
+  if command -v jq >/dev/null 2>&1; then
+    jq -n --arg r "$reason" '{decision:"block",reason:$r}'
+    exit 0
+  fi
+  printf '%s\n' "$reason" >&2
   exit 2
 fi
 
