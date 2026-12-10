@@ -124,6 +124,11 @@
           }
         ]
       }
+    },
+    {
+      "name": "ac-stack",
+      "source": "./plugins/ac-stack",
+      "description": "AgentCrew personal AI work system: system card, review page, knowledge base and dashboard. Skeleton, not released."
     }
   ]
 }

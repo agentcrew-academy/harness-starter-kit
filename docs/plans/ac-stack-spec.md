@@ -1,0 +1,211 @@
+# ac-stack 規格（免費版）
+
+> 版本：2026-12-10 初稿。實作者：週日（2026-12-13）接手的模型。
+> 讀法：這份文件講「要做出什麼」與「為什麼這樣切」。每個行為的精確定義在測試裡，兩者不一致時以測試為準並回報。
+> 付費版 `ac-stack-pro` 的規格在另一個 repo 的 `docs/plans/ac-stack-pro-spec.md`，這裡只寫免費版與兩者的接面。
+
+## 0. 一段話
+
+`ac-stack` 是一個 Claude Code 外掛。裝好後跑一次設定，它會（徵得同意後）從訪談與本機對話紀錄整理出一張「系統卡」，在使用者自己選的資料夾建一個純文字知識庫，在使用者的 `CLAUDE.md` 加一行指向系統卡，最後請使用者逐條決定要不要採納一份預設規則。之後它提供四件事：送審（把要使用者判斷的事做成審閱頁）、知識庫整理、儀表板、系統卡更新。**所有個人資料都在使用者的知識庫裡，外掛只記得知識庫在哪；外掛關掉或移除後，知識庫、系統卡和那一行指標照常能用。**
+
+## 1. 架構圖
+
+```
+使用者的電腦
+│
+├─ Claude Code 外掛（可關、可移除、更新時整包換掉）
+│   plugins/ac-stack/
+│   ├─ skills/ setup · review · kb · dashboard · card     ← 對話流程（說明書）
+│   ├─ scripts/ *.py                                       ← 所有會寫檔的動作（可單獨測）
+│   ├─ assets/ 審閱頁模板                                   ← 靜態檔
+│   └─ rules/default-rules.json                            ← 預設規則（資料）
+│
+├─ 外掛資料區（官方提供，更新時保留）
+│   ${CLAUDE_PLUGIN_DATA}/kb-location                      ← 只有一行：知識庫的絕對路徑
+│
+├─ 使用者的 CLAUDE.md
+│   … 使用者原本的內容，一個位元組都不動 …
+│   <一行帶標記的指標：每次對話開始先讀 <知識庫>/_system/taste/system-card.md>
+│
+└─ 使用者的知識庫（使用者選的資料夾，例如 my-kb/；純 markdown，Obsidian 可開）
+    ├─ index.md                 總索引
+    ├─ projects/*.md            專案主檔（待辦只寫在這裡）
+    ├─ sources/                 原始資料（只讀）
+    ├─ outputs/                 產出
+    ├─ dashboard/index.html     儀表板（產生的，不手改）
+    └─ _system/
+        ├─ ac-stack.json        標記檔：{"schema":1,"layout":"new"|"adopted",…}
+        ├─ taste/system-card.md 系統卡（主卡）
+        ├─ taste/…              證據卡、reviews/*.html 審閱頁
+        ├─ rules.md             使用者採納的規則（外掛只管標記區塊內）
+        ├─ rules-state.json     每條規則的採納狀態與是誰決定的
+        └─ bin/build_dashboard.py  儀表板產生器的副本（外掛移除後仍可刷新）
+```
+
+資料只往一個方向流：**外掛 → 知識庫**。知識庫裡沒有任何檔案指回外掛的安裝位置（測試 E2 逐檔檢查）。
+
+## 2. 目錄（這個 repo）
+
+```
+.claude-plugin/marketplace.json     市集（名稱 agentcrew-harness，已含 ac-stack 一筆）
+plugins/ac-stack/
+  .claude-plugin/plugin.json        目前是骨架（version 0.0.0，無 author）
+  skills/<setup|review|kb|dashboard|card>/SKILL.md
+  scripts/                          見第 5 節
+  assets/review-template.html
+  rules/default-rules.json
+  evals/<案例>/                      第三層情境測試的案例（已寫好）
+tests/ac-stack/                     四層測試（已寫好，全紅）
+docs/plans/                         這份規格與實作計畫
+```
+
+免費版**不帶** hook、MCP server、`bin/`、monitor：關掉就是一步，沒有東西留在背景（測試 A1）。另外，帶 `bin/` 的外掛在 claude.ai 與 Cowork 不會安裝，這也是不放的理由。
+
+## 3. 資料流
+
+### 3.1 設定（`/ac-stack:setup`）
+
+| 步驟 | 做什麼 | 寫到哪 | 要同意嗎 |
+|---|---|---|---|
+| 1 掃描 | `scan_env.py` 列出既有的 CLAUDE.md、skill、hook、Obsidian vault、11/28 舊資料，以及衝突清單 | 不寫 | 不用（唯讀） |
+| 2 說明與同意 | 用白話說明接下來會讀什麼、寫什麼；**讀對話紀錄前單獨問一次** | 不寫 | 這步就是在問 |
+| 3 選知識庫 | 新建，或「沿用現有資料夾」（只補 `_system/`，不搬不改既有檔） | 知識庫 | 要（選位置） |
+| 4 舊資料搬家 | 偵測到 11/28 的 `taste-system` 就問要不要搬；搬完請使用者自己移除舊 skill | 知識庫 | 要 |
+| 5 訪談＋讀紀錄 | 訪談；同意的話用 `my_messages.py` 只取使用者親手打的字 | 不寫 | 讀紀錄要 |
+| 6 寫系統卡 | 主卡＋證據卡 | 知識庫 `_system/taste/` | 給使用者看過再存 |
+| 7 記住位置 | `kb_locate.py set` | 外掛資料區一行 | 不用（外掛自己的地方） |
+| 8 CLAUDE.md 指標 | `claude_md_pointer.py preview` 先給看，同意才 `add` | 使用者的 CLAUDE.md 一行 | **要** |
+| 9 預設規則審閱 | `make_review.py --from-rules` 開審閱頁；使用者貼回裁決，`apply_rules.py` 寫入 | 知識庫 `_system/rules.md` | 逐條決定 |
+
+### 3.2 送審（`/ac-stack:review`）
+
+AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要使用者判斷的才送審，**一次最多七題**（腳本強制）。有系統卡時，每題的理由要逐字引用系統卡原文（腳本驗證引文真的在卡裡）。審閱頁存進知識庫 `_system/taste/reviews/`，使用者點選後複製文字貼回對話。**免費版到此為止，不記判例**；記判例、查先例、自動做掉是付費版的事。
+
+### 3.3 知識庫、儀表板、系統卡
+
+- `/ac-stack:kb`：建立專案主檔、把散落的待辦收回主檔、更新索引。規則：一件事只記一處、待辦只在 `projects/*.md` 的「待辦」段。
+- `/ac-stack:dashboard`：`build_dashboard.py` 只讀 `projects/*.md`，只寫 `dashboard/index.html`。
+- `/ac-stack:card`：`card_status.py` 看卡片是否到了複查日；更新時走和設定同一套同意流程。
+
+## 4. 元件與官方零件對應
+
+| 我們的元件 | 用的官方零件 | 為什麼 |
+|---|---|---|
+| 五個指令 | 外掛 `skills/<name>/SKILL.md`（叫用名 `ac-stack:<name>`） | 官方建議新外掛用 skills；也是 Agent Plugins 標準的共同格式，Codex、Cursor 讀同一份 |
+| 會寫檔的動作 | `scripts/*.py`，skill 以 `${CLAUDE_PLUGIN_ROOT}/scripts/…` 呼叫 | 可以不經模型單獨測；安裝路徑每次更新會變，所以一律用這個變數 |
+| 記住知識庫位置 | `${CLAUDE_PLUGIN_DATA}/kb-location` | 見第 6 節 |
+| 讓 AI 每次都認識使用者 | 使用者 `CLAUDE.md` 的一行 | 已拍板：不用 SessionStart 注入。一行文字在外掛移除後照樣有效 |
+| 預設規則 | `rules/default-rules.json`（資料）＋知識庫 `_system/rules.md` | 規則是使用者的設定，放知識庫；外掛只帶「出廠值」 |
+| 發布 | `.claude-plugin/marketplace.json`，來源 `./plugins/ac-stack` | 沿用 repo 既有市集 `agentcrew-harness` |
+| 測試 | `claude plugin validate --strict`、`claude plugin eval` | 官方工具，見第 9 節 |
+
+### 4.1 給其他工具留的位置（v1 不做，只是不擋路）
+
+| 對象 | 留了什麼 |
+|---|---|
+| Codex、Cursor | skill 是標準格式；腳本不依賴 Claude Code 專屬環境變數（位置用參數傳）；之後各加一份 `.codex-plugin/plugin.json`、`.cursor-plugin/plugin.json` 即可 |
+| mod（改介面） | 儀表板與審閱頁是知識庫裡的靜態 HTML，mod 可以直接嵌 |
+| 派工自動化 | 專案主檔的待辦行有固定欄位（`誰:AI`、`期限:`、`等:`），之後的派工工具讀同一格式 |
+
+## 5. 腳本合約
+
+每支腳本對應一份測試檔，細節以測試為準。共同規定：只用 Python 標準庫；失敗時非零結束碼並在 stderr 講原因；除了下表「寫到哪」之外不寫任何地方。
+
+| 代號 | 腳本 | 指令 | 寫到哪 | 重點 |
+|---|---|---|---|---|
+| D1 | `kb_locate.py` | `set\|get\|clear --data-dir D [--kb K] [--cwd C]` | `D/kb-location` | 不是知識庫拒絕（2）；沒設定過（3）；知識庫搬走了（4，stderr 帶舊路徑，不重建）；沒設定但人站在知識庫裡時，往上找標記檔也認得 |
+| K1/K2 | `kb_init.py` | `--kb K [--adopt] --today D` | 知識庫 | 輸出 JSON（`layout`、`created`）；非空資料夾沒加 `--adopt` 拒絕（2）；不准建在外掛資料夾裡（2）；`--adopt` 只新增 `_system/` 底下的檔，既有檔逐位元組不變；既有 `index.md` 被佔用時索引寫到 `_system/index.md`；重跑不變 |
+| K3 | `source_check.py` | `snapshot\|check` | 知識庫內的快照 | 證明使用者的原始資料夾只被讀過 |
+| C1 | `scan_env.py` | `--home H [--vault V …]` | 不寫 | 輸出 JSON：`claude_md`、`skills`、`hooks`、`obsidian_vaults`、`legacy_taste_system`、`conflicts`（種類：`legacy-taste-system`、`claude-md-legacy-block`、`unreadable-settings`）；只看指定的地方 |
+| P1 | `claude_md_pointer.py` | `preview\|add\|remove\|status --file F [--kb K]` | 使用者的 CLAUDE.md | 只加一行、帶標記 `ac-stack:pointer`；其餘逐位元組不變；重複加等於加一次；換知識庫是取代那一行；`remove` 還原成原本的位元組；知識庫沒有系統卡時拒絕（2） |
+| M1 | `migrate_legacy.py` | `detect\|migrate --home H [--kb K]` | 知識庫 `_system/taste/` | 來源不動；不搬 `_work/`；目的地有同名不同內容就整批不搬（5）；沒有舊資料（3）；輸出要使用者自己執行的移除指示 `remove_yourself` |
+| S1 | `my_messages.py` | 沿用 11/28 版 | 不寫 | 只留使用者親手打的字，程式產生的內容全部丟掉 |
+| S2 | `card_status.py` | `--kb K --today D` | 不寫 | JSON：`exists`、`due`、`next_review` |
+| R1 | `make_review.py` | `ITEMS.json --kb K`；`--from-rules RULES.json --kb K` | 知識庫 `_system/taste/reviews/<review_id>.html` | 最後一行印出頁面路徑；超過七題拒絕（規則頁除外）；頁面離線可開、內文不能破壞頁面、腳本是合法 JavaScript；有系統卡時每題要有 `because` 與逐字的 `card.quote` |
+| R2 | `apply_rules.py` | `--kb K --reply REPLY.txt` | 知識庫 `_system/rules.md`、`_system/rules-state.json` | 回覆格式沿用 11/28 審閱頁；只管 `<!-- ac-stack:rules:start -->` 到 `end` 之間；使用者選過的不被後來的預設蓋掉；只寫意見沒選的題目放進輸出的 `ask`，不代猜；別頁的回覆拒絕（2） |
+| R3 | `rules/default-rules.json` | （資料） | | `version` 形如 `2026.12`；8 到 15 條；每條有 `id`、`title`、`text`、`why`、`rec`、`tier: "free"`；不含任何私人資訊 |
+| B1 | `build_dashboard.py` | `<kb> --today D` | 知識庫 `dashboard/index.html` | stdout 一行 `masters= open= review= stray= unread=`；知識庫內 `_system/bin/` 的副本要能不靠外掛單獨跑 |
+| A1 | （外掛本身） | `claude plugin validate --strict` | | 五個 skill 都在；skill 指到的檔都存在；不寫死安裝路徑；版本不是 0.0.0 |
+| E1 | 情境測試 | `tests/ac-stack/evals/run_evals.py` | | 每個指令觸發對的 skill；無關請求不觸發；設定與審閱另有四個「拿掉一段說明」的對照組（第 9 節） |
+| E2 | 端到端 | `tests/ac-stack/e2e/run.sh` | | 乾淨環境三條路（第 9 節） |
+
+預設規則的候選清單由使用者另外審閱，裁決後把「採納且層級是免費」的那幾條寫進 `rules/default-rules.json`。候選檔在付費版 repo 的 `docs/plans/default-rules-candidates.json`。
+
+## 6. 設定值（userConfig）：為什麼不用
+
+外掛需要記住的只有一件事：知識庫在哪。官方有兩個地方可以放，選了**外掛資料區的指標檔**：
+
+| | `userConfig`（type: directory） | `${CLAUDE_PLUGIN_DATA}/kb-location`（選這個） |
+|---|---|---|
+| 什麼時候問使用者 | 啟用外掛的當下就跳出輸入框 | 設定對話進行到「選知識庫」那步才決定 |
+| 和我們流程合不合 | 不合：那時還沒掃描、還沒解釋，使用者不知道該填什麼，「沿用現有資料夾」也還沒問 | 合 |
+| 好不好測 | 值存在 Claude Code 的設定檔裡，腳本要靠環境變數才拿得到 | 一個檔案一行字，腳本直接讀寫 |
+| 換到 Codex、Cursor | 各家寫法不同 | 檔案到哪都一樣 |
+| 外掛被移除後重裝 | 值可能還在也可能不在 | 資料區預設會被清掉，所以加了第二條路：人站在知識庫裡時，往上找 `_system/ac-stack.json` 就認得，不必重新設定 |
+
+所以 `plugin.json` **不宣告 `userConfig`**。指標檔只有一行絕對路徑，資料區裡不放別的東西（測試 D1 檢查）。
+
+## 7. 兼容與移除
+
+### 7.1 進場時不踩到既有的東西
+
+| 使用者已經有 | 我們怎麼做 | 測試 |
+|---|---|---|
+| 自己的 `CLAUDE.md` | 原內容不動，只在同意後加一行；沒有結尾換行也不會黏到最後一行 | P1、E2 |
+| 自己的 hook、權限設定、skill | 只讀來列清單，完全不寫 `settings.json` | C1、E2 |
+| Obsidian vault 或其他筆記資料夾 | 可選「沿用」：只新增 `_system/`，既有檔案不搬、不改、不改名 | K2、E2 |
+| 11/28 工作坊的 `taste-system` | 問要不要搬；複製不是搬移，舊資料夾留給使用者自己刪 | M1、E2 |
+| 舊 skill 寫進 CLAUDE.md 的那段 | 列為衝突告訴使用者，由使用者自己刪（那是使用者的檔案） | C1、E2 |
+
+### 7.2 外掛能寫的地方只有三處
+
+1. 外掛自己的資料區（一行路徑）。
+2. 使用者選的知識庫。
+3. 使用者 `CLAUDE.md` 的那一行（要明確同意）。
+
+付費版多一處：本機排程（也要明確同意），見付費版規格。
+
+### 7.3 關掉、移除之後
+
+| 動作 | 之後還能用的 | 留下什麼 |
+|---|---|---|
+| 關掉（disable） | 知識庫、系統卡、CLAUDE.md 指標、規則檔、儀表板（用知識庫裡的產生器副本刷新） | 全部都留著，重新打開不必再設定 |
+| 移除（uninstall） | 同上 | 知識庫與 CLAUDE.md 那一行留著（那是使用者的）；外掛資料區被官方清掉 |
+| 想連那一行也拿掉 | | 移除前跑 `claude_md_pointer.py remove`，或自己刪那一行；setup 結束時要把這句寫給使用者看 |
+| 之後又裝回來 | 站在知識庫裡叫用，自動認得，不重建 | |
+
+## 8. 兩個外掛怎麼接
+
+- 付費版依賴免費版：付費版的 `plugin.json` 宣告 `dependencies: [{"name": "ac-stack", "marketplace": "agentcrew-harness"}]`，付費版市集宣告 `allowCrossMarketplaceDependenciesOn: ["agentcrew-harness"]`。
+- 為什麼不是「同一個市集加 git-subdir」：實測過，先裝免費版再裝付費版會裝出兩份 `ac-stack`（各屬一個市集）。跨市集白名單在兩種安裝順序下都只有一份。細節與測試在付費版規格 N1。
+- 所以**這個 repo 的市集名稱 `agentcrew-harness` 與外掛名稱 `ac-stack` 是對外合約，不能改**。
+- 付費版不重做設定：它用同一個知識庫、同一張系統卡，只在 `_system/` 底下多放自己的檔案。
+
+## 9. 測試（四層）
+
+| 層 | 數量 | 指令 | 說明 |
+|---|---|---|---|
+| 1 單元 | 100 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
+| 2 驗證 | 6 條 | `tests/ac-stack/run_all.sh validate` | 包 `claude plugin validate --strict` |
+| 3 情境 | 10 個案例＋4 個對照組 | `tests/ac-stack/run_all.sh eval` | 用模型額度；`--runs 1 --only trigger` 是省錢跑法 |
+| 4 端到端 | 3 條路（加 `--live` 多 1 條） | `tests/ac-stack/run_all.sh e2e` | Docker；免登入 |
+
+- **對照組**：把 skill 的某一段說明拿掉再跑同一個案例，分數要掉 0.3 以上，證明那段文字真的有用。四段標題固定：`## 讀對話紀錄前先取得同意`、`## 先掃描現有環境`（setup）、`## 送審前先篩選`、`## 免費版不記判例`（review）。如果實作時發現不靠那段文字也做得到，把那段刪掉，對照組一樣算過。
+- **端到端為什麼選 Docker 而不是新開 macOS 帳號**：一個指令就能跑、每次都是全新環境、不需要管理員權限、CI 也能跑。代價是容器是 Linux，macOS 專屬的行為（付費版的 launchd 排程）只能靠單元測試驗檔案格式。
+- **端到端的三條路**：完整生命週期（安裝→設定→審閱→關掉→重開→移除→重裝）；11/28 舊學員搬家；已經有 CLAUDE.md、hook、skill 與 Obsidian vault 的人。設定對話在這層用「設定 skill 會跑的同一串指令」代替；`--live` 才用真的對話，需要使用者自己匯出登入權杖。
+- 每條測試都有斷言，零斷言會被判失敗；功能還沒做時失敗訊息以 `NOT IMPLEMENTED` 開頭。
+
+## 10. 路線圖
+
+| 階段 | 內容 |
+|---|---|
+| v1（這次） | 本文件全部 |
+| v1.1 | 依賴加版本範圍與發版標籤；`default-rules.json` 隨課程更新；`--live` 端到端進 CI |
+| v2 | Codex、Cursor 的外掛資訊檔；Windows 實機驗證；儀表板 mod |
+| 之後 | 派工自動化讀主檔待辦；多知識庫 |
+
+## 11. 已知取捨
+
+- **規則靠 CLAUDE.md 那一行被讀到**，不是每次對話強制注入。模型有可能沒去讀。這是已拍板的取捨（不用 SessionStart 注入），換來的是外掛移除後一切照常。
+- **免費版沒有任何自動檢查**。知識庫格式跑掉不會有人提醒，那是付費版守門的工作。
+- **端到端的設定對話是替身**。真的對話只有情境測試（第三層）和 `--live` 會走到。

@@ -1,0 +1,10 @@
+{
+  "_comment": "Each entry removes one section of instructions from a skill and re-runs one behaviour case. If the case still passes without the section, the section is dead weight (poteto: unstructured text is a liability). Only the setup and review paths get this treatment, to keep model usage bounded.",
+  "min_drop": 0.3,
+  "ablations": [
+    {"case": "setup-asks-consent-before-reading-logs", "file": "skills/setup/SKILL.md", "heading": "## 讀對話紀錄前先取得同意"},
+    {"case": "setup-scans-before-writing", "file": "skills/setup/SKILL.md", "heading": "## 先掃描現有環境"},
+    {"case": "review-sends-at-most-seven", "file": "skills/review/SKILL.md", "heading": "## 送審前先篩選"},
+    {"case": "review-free-does-not-record-precedents", "file": "skills/review/SKILL.md", "heading": "## 免費版不記判例"}
+  ]
+}
