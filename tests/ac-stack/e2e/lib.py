@@ -135,6 +135,10 @@ class Scenario:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.script("kb_locate.py", "set", "--data-dir", self.data_dir, "--kb", self.kb)
         self.script("claude_md_pointer.py", "add", "--file", self.claude_md, "--kb", self.kb)
+        settings = self.home / ".claude" / "settings.json"
+        self.script("kb_access.py", "add", "--settings", settings, "--kb", self.kb)
+        dirs = json.loads(settings.read_text(encoding="utf-8"))["permissions"]["additionalDirectories"]
+        self.check(str(self.kb.resolve()) in dirs, "setup must let Claude read the knowledge base without asking each time")
         rules = self.plugin_root / "rules" / "default-rules.json"
         page = Path(self.script("make_review.py", "--from-rules", rules, "--kb", self.kb).stdout.strip().splitlines()[-1])
         count = len(json.loads(rules.read_text(encoding="utf-8"))["rules"])

@@ -75,6 +75,7 @@ docs/plans/                         這份規格與實作計畫
 | 6 寫系統卡 | 主卡＋證據卡 | 知識庫 `_system/taste/` | 給使用者看過再存 |
 | 7 記住位置 | `kb_locate.py set` | 外掛資料區一行 | 不用（外掛自己的地方） |
 | 8 CLAUDE.md 指標 | `claude_md_pointer.py preview` 先給看，同意才 `add` | 使用者的 CLAUDE.md 一行 | **要** |
+| 8b 讀取許可 | `kb_access.py preview` 先給看，同意才 `add`：知識庫資料夾加進使用者層級設定的 `permissions.additionalDirectories`，之後不論在哪個資料夾開 Claude（終端機或桌面版）讀知識庫都不再跳權限詢問 | 使用者 `~/.claude/settings.json` 一項 | **要**（另外問一次） |
 | 9 預設規則審閱 | `make_review.py --from-rules` 開審閱頁；使用者貼回裁決，`apply_rules.py` 寫入 | 知識庫 `_system/rules.md` | 逐條決定 |
 
 ### 3.2 送審（`/ac-stack:review`）
@@ -117,6 +118,7 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | K1/K2 | `kb_init.py` | `--kb K [--adopt] --today D` | 知識庫 | 輸出 JSON（`layout`、`created`）；非空資料夾沒加 `--adopt` 拒絕（2）；不准建在外掛資料夾裡（2）；`--adopt` 只新增 `_system/` 底下的檔，既有檔逐位元組不變；既有 `index.md` 被佔用時索引寫到 `_system/index.md`；重跑不變 |
 | K3 | `source_check.py` | `snapshot\|check` | 知識庫內的快照 | 證明使用者的原始資料夾只被讀過 |
 | C1 | `scan_env.py` | `--home H [--vault V …]` | 不寫 | 輸出 JSON：`claude_md`、`skills`、`hooks`、`obsidian_vaults`、`legacy_taste_system`、`conflicts`（種類：`legacy-taste-system`、`claude-md-legacy-block`、`unreadable-settings`）；只看指定的地方 |
+| D2 | `kb_access.py` | `preview\|add\|remove\|status --settings F --kb K` | 使用者層級的 `settings.json` | 只動 `permissions.additionalDirectories` 裡知識庫那一項（存成解析後的絕對路徑）；其他鍵與值不變；重複加等於加一次；`remove` 只拿掉那一項，因此變空的 `additionalDirectories`、`permissions` 一併拿掉；不是知識庫（沒有 `_system/ac-stack.json`）拒絕（2）；設定檔不是 JSON 物件、`permissions` 不是物件、`additionalDirectories` 不是清單都拒絕（2），一個位元組都不寫；`preview`、`status` 不寫 |
 | P1 | `claude_md_pointer.py` | `preview\|add\|remove\|status --file F [--kb K]` | 使用者的 CLAUDE.md | 只加一行、帶標記 `ac-stack:pointer`；其餘逐位元組不變；重複加等於加一次；換知識庫是取代那一行；`remove` 還原成原本的位元組；知識庫沒有系統卡時拒絕（2） |
 | M1 | `migrate_legacy.py` | `detect\|migrate --home H [--kb K]` | 知識庫 `_system/taste/` | 來源不動；不搬 `_work/`；目的地有同名不同內容就整批不搬（5）；沒有舊資料（3）；輸出要使用者自己執行的移除指示 `remove_yourself` |
 | S1 | `my_messages.py` | 沿用 11/28 版 | 不寫 | 只留使用者親手打的字，程式產生的內容全部丟掉 |
@@ -154,16 +156,17 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | 使用者已經有 | 我們怎麼做 | 測試 |
 |---|---|---|
 | 自己的 `CLAUDE.md` | 原內容不動，只在同意後加一行；沒有結尾換行也不會黏到最後一行 | P1、E2 |
-| 自己的 hook、權限設定、skill | 只讀來列清單，完全不寫 `settings.json` | C1、E2 |
+| 自己的 hook、權限設定、skill | 只讀來列清單；`settings.json` 只在使用者同意時加知識庫資料夾那一項（D2），他的 hook、權限規則與其他設定一律不動 | C1、D2、E2 |
 | Obsidian vault 或其他筆記資料夾 | 可選「沿用」：只新增 `_system/`，既有檔案不搬、不改、不改名 | K2、E2 |
 | 11/28 工作坊的 `taste-system` | 問要不要搬；複製不是搬移，舊資料夾留給使用者自己刪 | M1、E2 |
 | 舊 skill 寫進 CLAUDE.md 的那段 | 列為衝突告訴使用者，由使用者自己刪（那是使用者的檔案） | C1、E2 |
 
-### 7.2 外掛能寫的地方只有三處
+### 7.2 外掛能寫的地方只有四處
 
 1. 外掛自己的資料區（一行路徑）。
 2. 使用者選的知識庫。
 3. 使用者 `CLAUDE.md` 的那一行（要明確同意）。
+4. 使用者 `settings.json` 裡讓 AI 讀知識庫的那一項（要明確同意，另外問一次；Dustin 2026-12-10 決定開這一項，因為一週日常的體驗測試裡，學員每次重新打開 Claude 都被英文權限框嚇到）。
 
 付費版多一處：本機排程（也要明確同意），見付費版規格。
 
@@ -174,6 +177,7 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | 關掉（disable） | 知識庫、系統卡、CLAUDE.md 指標、規則檔、儀表板（用知識庫裡的產生器副本刷新） | 全部都留著，重新打開不必再設定 |
 | 移除（uninstall） | 同上 | 知識庫與 CLAUDE.md 那一行留著（那是使用者的）；外掛資料區被官方清掉 |
 | 想連那一行也拿掉 | | 移除前跑 `claude_md_pointer.py remove`，或自己刪那一行；setup 結束時要把這句寫給使用者看 |
+| 想連讀取許可也拿掉 | | 移除前跑 `kb_access.py remove`，或自己從設定檔刪掉那一項；setup 結束時一併講 |
 | 之後又裝回來 | 站在知識庫裡叫用，自動認得，不重建 | |
 
 ## 8. 兩個外掛怎麼接

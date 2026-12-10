@@ -133,7 +133,8 @@ def existing_harness(s):
     s.check(MARK in text[len(OWN_CLAUDE_MD):], "the added line is the marked pointer")
     now = json.loads(settings.read_text(encoding="utf-8"))
     s.equal(now.get("hooks"), OWN_SETTINGS["hooks"], "the owner's hooks must be exactly as they were")
-    s.equal(now.get("permissions"), OWN_SETTINGS["permissions"], "the owner's permission rules must be exactly as they were")
+    granted = dict(OWN_SETTINGS["permissions"], additionalDirectories=[str(s.kb.resolve())])
+    s.equal(now.get("permissions"), granted, "the owner's permission rules must be exactly as they were, plus the knowledge base folder")
     for path, body in keep.items():
         s.equal(path.read_bytes(), body, "%s was changed" % path)
     s.assert_kb_and_pointer_work_without_plugin(kb_before, "existing harness, uninstalled")
