@@ -32,7 +32,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/my_messages.py" --claude-code --since <re
 
 ## 4. 找差異、讓他決定
 
-照 [system-card.md](../setup/references/system-card.md)「每月更新」做：
+照 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ref.py" setup/system-card` 的「每月更新」做（用這一行印出來看，不要用讀檔工具直接讀外掛資料夾，那樣會跳出英文的權限詢問）：
 
 - 新證據分兩類：新出現的習慣、跟舊習慣矛盾的做法。最近沒出現的舊習慣保留不動。
 - 完全沒有新證據：不改卡，只把 `checked` 改成今天、`next_review` 改成今天加 30 天，告訴他這個月卡片維持原樣。

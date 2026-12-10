@@ -19,7 +19,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/kb_locate.py" get --data-dir "${CLAUDE_PL
 
 ## 做頁面
 
-1. 把送審題目寫成 JSON，存在 `<kb>/_system/taste/_work/review-<主題>.json`。格式與每個欄位怎麼寫，見 [review-page.md](references/review-page.md)。重點：
+1. 把送審題目寫成 JSON，存在 `<kb>/_system/taste/_work/review-<主題>.json`。格式與每個欄位怎麼寫，用 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ref.py" review/review-page` 印出來看（用這一行印出來看，不要用讀檔工具直接讀外掛資料夾，那樣會跳出英文的權限詢問）。重點：
    - `title` 寫成你建議的做法，`rec` 是「採納」或「不採納」，`why` 寫兩邊的取捨。
    - 有系統卡時，每題要有 `because`（用「你」寫一句白話，說這題碰到他在意的什麼）與 `card`（從系統卡逐字抄一句當出處，程式會核對）。
    - `intro` 寫「已照辦 N 項：……。送審 M 題。」
@@ -30,7 +30,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/kb_locate.py" get --data-dir "${CLAUDE_PL
    ```
 
    最後一行印出頁面路徑。被擋下時照錯誤訊息改 JSON 再跑，不要繞過。
-3. 打開頁面：Mac 跑 `open "<路徑>"`；Windows 在 PowerShell 跑 `Invoke-Item -LiteralPath "<路徑>"`。路徑照原樣完整貼給他，告訴他：「每題選採納、採納但有例外、或不採納；都同意就按『其餘全部照建議』。選完按『複製全部裁決』，貼回來給我。」
+3. 打開頁面：Mac 跑 `open "<路徑>"`；Windows 在 PowerShell 跑 `Invoke-Item -LiteralPath "<路徑>"`。路徑照原樣完整貼給他，告訴他：「每題選採納、採納但有例外、或不採納；都同意就按『其餘全部照建議』。選完按『複製全部裁決』，貼回來給我。」同時告訴他：不想操作網頁的話，直接在對話裡說哪幾題不同意、想怎麼改就好。
 
 ## 收回裁決
 

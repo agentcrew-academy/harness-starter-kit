@@ -16,7 +16,18 @@ description: "ac-stack 第一次開箱設定：掃描環境、讀紀錄加訪談
 
 外掛自己只記一件事：知識庫在哪（外掛資料區的一行字）。
 
-第一句話告訴他：這是開箱設定，大約十五分鐘，接下來會做哪幾步（照下面的流程講一句話的版本）。使用者多半沒有程式背景，全程用白話，不講技術名詞；要他做的事寫成一句可以照做的話。
+第一句話告訴他：這是開箱設定，大約十五分鐘，接下來會做哪幾步（照下面的流程講一句話的版本）。
+
+## 說話方式
+
+使用者多半沒有程式背景，常常是第一次打開這個視窗。
+
+- 全程用白話。不講工具與檔案的名字（CLAUDE.md、skill、hook、JSON、路徑裡的 `~`）；非提不可時，第一次出現就附一句白話，例如「CLAUDE.md 是每次對話開始 AI 會先看的一張備忘紙條」。
+- 不講下面流程表的步驟編號（不說「接下來是第八步」），直接說這一步要做什麼、為什麼。
+- 長的內容（例如系統卡草稿）分段貼，一次不超過大約二十行，他看完這段再貼下一段；終端機畫面一長，前面的字就捲上去了，他不一定會往回捲。
+- 要他看資料夾或網頁時，你幫他打開（Mac 跑 `open "<路徑>"`；Windows 在 PowerShell 跑 `Invoke-Item -LiteralPath "<路徑>"`），同時給完整路徑；不要叫他自己一層一層去找。
+- 他之後想取消、檢查或改任何東西，告訴他「直接跟我說『……』就好」，不要叫他自己打指令或改檔案。
+- 參考說明用 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ref.py" <skill>/<頁>` 印出來看，不要用讀檔工具直接讀外掛資料夾：那樣會跳出一大段英文的權限詢問，初學者看不懂。
 
 ## 流程
 
@@ -33,10 +44,10 @@ description: "ac-stack 第一次開箱設定：掃描環境、讀紀錄加訪談
 | 3 | 問他知識庫放哪：新建一個資料夾（預設 `~/my-kb`），或沿用他現有的筆記資料夾 | 新建：`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/kb_init.py" --kb <資料夾> --today <今天>`；沿用：加 `--adopt`（只新增 `_system/`，他的檔案不搬、不改、不改名） |
 | 4 | 第 1 步找到 11/28 工作坊的 taste-system 時，問他要不要把舊資料搬進來 | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/migrate_legacy.py" migrate --home ~ --kb <kb>`；搬完把輸出的 `remove_yourself` 用白話轉告他：舊 skill 由他自己刪 |
 | 5 | （搬過來的就有系統卡了：讀它，問他要不要用這次的紀錄更新，要的話照 card 的流程） | |
-| 6 | 寫系統卡與證據卡，先貼給他看、問「哪一句不像你」，改完才存 | 寫法見 [system-card.md](references/system-card.md) |
+| 6 | 寫系統卡與證據卡，先貼給他看、問「哪一句不像你」，改完才存 | 寫法：`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ref.py" setup/system-card` |
 | 7 | 記住知識庫位置 | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/kb_locate.py" set --data-dir "${CLAUDE_PLUGIN_DATA}" --kb <kb>` |
 | 8 | 先給他看要加進 CLAUDE.md 的那一行，說明「每次對話 AI 都會先讀你的系統卡」，他同意才加 | `claude_md_pointer.py preview --file ~/.claude/CLAUDE.md --kb <kb>`，同意後把 `preview` 換成 `add`（都在 `${CLAUDE_PLUGIN_ROOT}/scripts/`） |
-| 9 | 預設規則審閱頁：逐條決定採不採納 | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/make_review.py" --from-rules "${CLAUDE_PLUGIN_ROOT}/rules/default-rules.json" --kb <kb>`，打開最後一行印出的頁面；他貼回裁決後存成檔，跑 `apply_rules.py --kb <kb> --reply <那個檔>`；輸出的 `ask` 有編號就逐條問他 |
+| 9 | 預設規則審閱頁：逐條決定採不採納 | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/make_review.py" --from-rules "${CLAUDE_PLUGIN_ROOT}/rules/default-rules.json" --kb <kb>`，幫他打開最後一行印出的頁面；同時告訴他，不想操作網頁的話，直接在對話裡說哪幾條不要就好（先把規則用白話分組摘要給他）。他貼回裁決時存成檔，跑 `apply_rules.py --kb <kb> --reply <那個檔>`；在對話裡用說的，就照他說的把裁決寫成同樣格式的回覆檔再跑；輸出的 `ask` 有編號就逐條問他 |
 
 每一步做完用一兩句話說剛剛做了什麼，需要他決定的地方停下來等他回答。第 3、4、6、8 步會寫檔，一定等他明確選了才做。
 
@@ -52,7 +63,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scan_env.py" --home ~
 
 他提到自己的筆記資料夾（例如 Obsidian）時，加 `--vault <那個資料夾>`；只看他指給你的地方，不在他電腦上大範圍搜尋。
 
-把結果用白話講給他聽：他已經有哪些 CLAUDE.md、skill、hook，哪些筆記資料夾可以沿用。`conflicts` 裡的每一項都要講清楚：
+把結果用白話講給他聽，兩三句就好。什麼都沒找到時只說一句「你的電腦是乾淨的，沒有舊東西要搬，也不會跟現有設定打架」，不要逐項念出沒找到的東西。有找到才講：找到什麼、一句白話說那是什麼、哪些筆記資料夾可以沿用。`conflicts` 裡的每一項都要講清楚：
 
 | 種類 | 怎麼跟他說 |
 |---|---|
@@ -71,7 +82,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scan_env.py" --home ~
 3. 給他三個選擇：同意；跳過某段時間（例如有客戶機密的那幾天，用 `--skip 開始日:結束日`）；不讀紀錄、只用訪談（訪談多問幾題）。
 4. 問完就停下來等他回答。他明確說同意才跑 `my_messages.py`；沒回答、答得含糊，都當作還沒同意。
 
-claude.ai 網頁、ChatGPT、Codex、Gemini 的紀錄怎麼拿，見 [system-card.md](references/system-card.md)「證據來源」；每一種一樣要先問。
+claude.ai 網頁、ChatGPT、Codex、Gemini 的紀錄怎麼拿，見 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ref.py" setup/system-card` 的「證據來源」；每一種一樣要先問。
 
 ## 收尾：一定要講的三件事
 
@@ -79,7 +90,7 @@ claude.ai 網頁、ChatGPT、Codex、Gemini 的紀錄怎麼拿，見 [system-car
 
 1. 知識庫在哪（完整路徑），裡面有什麼。
 2. CLAUDE.md 加了哪一行（貼出那一行）；沒加就說沒加、系統卡只有叫出 ac-stack 時才會被讀。
-3. 怎麼拿掉：想移除那一行，跑 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claude_md_pointer.py" remove --file ~/.claude/CLAUDE.md`，或自己刪掉帶 `ac-stack:pointer` 的那一行；移除外掛不會刪知識庫，知識庫和系統卡都是他的。
+3. 怎麼拿掉：想移除那一行，直接跟你說「幫我拿掉 CLAUDE.md 那一行」就好（你會跑 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claude_md_pointer.py" remove --file ~/.claude/CLAUDE.md`）；移除外掛不會刪知識庫，知識庫和系統卡都是他的。
 
 再一句話介紹之後怎麼用：要他決定的事說「做成審閱頁」、整理專案說「建主檔」、看全貌說「刷新儀表板」、每月說「更新系統卡」。
 

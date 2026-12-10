@@ -27,7 +27,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/kb_locate.py" get --data-dir "${CLAUDE_PL
 
 ## 建主檔
 
-1. 他提到的每件事各建一個 `<kb>/projects/<那件事的名稱>.md`，格式見 [master-file.md](references/master-file.md)。檔名用他說的中文名稱。
+1. 他提到的每件事各建一個 `<kb>/projects/<那件事的名稱>.md`，格式用 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ref.py" kb/master-file` 印出來看（用這一行印出來看，不要用讀檔工具直接讀外掛資料夾，那樣會跳出英文的權限詢問）。檔名用他說的中文名稱。
 2. 背景只寫他講過或資料裡有的；不知道的寫「待補」，不推測。現況、下一步、在等誰不清楚時，三題一次問完：現在到哪、下一步與期限、卡在哪或在等誰。
 3. 待辦一行一件、動詞起頭，有期限寫 `期限:YYYY-MM-DD`，他親自做寫 `誰:我`、可以交給 AI 寫 `誰:AI`，在等別人寫 `等:對方 起:YYYY-MM-DD`。日期查電腦的系統日期，不心算。
 4. 建完更新總索引：每個主檔一行，名稱、相對連結、照抄主檔的一句話現況。總索引不放待辦。
