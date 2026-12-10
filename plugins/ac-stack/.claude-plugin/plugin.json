@@ -1,5 +1,12 @@
 {
   "name": "ac-stack",
-  "version": "0.0.0",
-  "description": "Skeleton only. See docs/plans/ac-stack-spec.md."
+  "version": "0.1.0",
+  "description": "A personal AI work system: a system card so the AI knows you, review pages that send you only the calls that need you, a plain-markdown knowledge base and a one-page dashboard. Everything personal stays in your own folder.",
+  "author": {
+    "name": "AgentCrew Academy",
+    "url": "https://github.com/agentcrew-academy"
+  },
+  "homepage": "https://github.com/agentcrew-academy",
+  "license": "MIT",
+  "keywords": ["system-card", "review", "knowledge-base", "dashboard"]
 }

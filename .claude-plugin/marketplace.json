@@ -128,7 +128,7 @@
     {
       "name": "ac-stack",
       "source": "./plugins/ac-stack",
-      "description": "AgentCrew personal AI work system: system card, review page, knowledge base and dashboard. Skeleton, not released."
+      "description": "AgentCrew personal AI work system: a system card so the AI knows you, review pages for the calls that need you, a plain-markdown knowledge base and a one-page dashboard."
     }
   ]
 }
