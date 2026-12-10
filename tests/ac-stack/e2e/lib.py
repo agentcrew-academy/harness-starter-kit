@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import zipfile
 from pathlib import Path
 
 MARKETPLACE = "agentcrew-harness"
@@ -173,6 +174,32 @@ class Scenario:
         self.sh(sys.executable, "-I", self.kb / "_system" / "bin" / "build_dashboard.py", self.kb, "--today", "2026-12-13", cwd=self.kb)
         self.check("確認最終定價" in (self.kb / "dashboard" / "index.html").read_text(encoding="utf-8"),
                    "%s: dashboard could not be rebuilt from the knowledge base alone" % label)
+
+
+def unzip_release(s, repo):
+    """Build the release zip of a repository with its own tool and unpack it where a learner would: ~/Downloads."""
+    tool = Path(repo) / "tools" / "build_zip.py"
+    if not tool.is_file():
+        raise CheckFailed("%s: tools/build_zip.py does not exist yet in %s" % (NOT_IMPLEMENTED, Path(repo).name))
+    out = Path(tempfile.mkdtemp(prefix="zip-", dir=str(s.root)))
+    built = s.sh(sys.executable, tool, "--repo", repo, "--out", out, ok=False)
+    if built.returncode != 0:
+        raise CheckFailed("%s: the release zip cannot be built yet: %s" % (NOT_IMPLEMENTED, (built.stdout + built.stderr).strip()[-300:]))
+    downloads = s.home / "Downloads"
+    downloads.mkdir(exist_ok=True)
+    with zipfile.ZipFile(built.stdout.strip().splitlines()[-1]) as z:
+        top = z.namelist()[0].split("/")[0]
+        z.extractall(downloads)
+    return downloads / top
+
+
+def install_line(folder):
+    """The one command line the install note tells the learner to run."""
+    lines = [l.strip().strip("`") for l in (folder / "INSTALL.md").read_text(encoding="utf-8").splitlines()]
+    found = [l for l in lines if l.startswith("claude ") and "plugin install" in l]
+    if not found:
+        raise CheckFailed("INSTALL.md in %s gives no install command" % folder.name)
+    return found[0]
 
 
 def tree_hash(root, skip=()):

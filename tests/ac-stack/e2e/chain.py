@@ -7,11 +7,12 @@ ACSTACK_E2E_LIVE=1 the real conversation is driven too.
 """
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import MARK, MASTER, PLUGIN_ID, CheckFailed, run_scenarios, tree_hash  # noqa: E402
+from lib import MARK, MASTER, NOT_IMPLEMENTED, PLUGIN_ID, SKILLS, CheckFailed, install_line, run_scenarios, tree_hash, unzip_release  # noqa: E402
 
 OWN_CLAUDE_MD = "# 我的規則\n\n- 文件寫繁體中文\n- commit 前先跑測試\n"
 OWN_SETTINGS = {
@@ -138,6 +139,33 @@ def existing_harness(s):
     s.assert_kb_and_pointer_work_without_plugin(kb_before, "existing harness, uninstalled")
 
 
+def from_zip(s):
+    """No GitHub account: unzip the release, run the one line from its install note, set up, switch off, remove."""
+    folder = unzip_release(s, s.repo)
+    s.sh("bash", "-c", install_line(folder), cwd=folder.parent)
+    listed = s.plugins()
+    s.check(PLUGIN_ID in listed and listed[PLUGIN_ID].get("enabled"), "the install note's one line did not install and enable ac-stack")
+    s.plugin_root = Path(listed[PLUGIN_ID]["installPath"])
+    missing = [k for k in SKILLS if not (s.plugin_root / "skills" / k / "SKILL.md").is_file()]
+    if missing:
+        raise CheckFailed("%s: the zip-installed plugin has no skills yet: %s" % (NOT_IMPLEMENTED, ", ".join(missing)))
+    s.check(not (s.plugin_root / "evals").exists(), "eval cases must not reach a learner's machine")
+    scan = s.scripted_setup()
+    s.equal(scan["conflicts"], [], "a clean machine has nothing to resolve")
+    s.one_review()
+    (s.kb / "projects" / "launch.md").write_text(MASTER, encoding="utf-8")
+    kb_before = tree_hash(s.kb, skip=("dashboard/index.html",))
+
+    s.claude("plugin", "disable", PLUGIN_ID)
+    s.assert_kb_and_pointer_work_without_plugin(kb_before, "zip install, disabled")
+    s.claude("plugin", "uninstall", PLUGIN_ID)
+    s.check(PLUGIN_ID not in s.plugins(), "plugin still listed after uninstall")
+    shutil.rmtree(folder)  # the learner tidies up the unzipped folder too
+    s.assert_kb_and_pointer_work_without_plugin(kb_before, "zip install, removed and the unzipped folder deleted")
+    for path in [s.claude_md, *[p for p in s.kb.rglob("*") if p.is_file() and p.suffix in (".md", ".json", ".py")]]:
+        s.check(str(folder) not in path.read_text(encoding="utf-8", errors="replace"), "%s points into the unzipped folder" % path)
+
+
 def live_setup(s):
     """Drives the real setup conversation. Only with ACSTACK_E2E_LIVE=1 and a token the caller exported."""
     s.install_free()
@@ -162,6 +190,7 @@ def main():
         ("lifecycle: install -> setup -> review -> disable -> enable -> uninstall -> reinstall", lifecycle, {}),
         ("11/28 workshop student moves in", legacy_student, {}),
         ("owner already has CLAUDE.md, hooks, a skill and an Obsidian vault", existing_harness, {}),
+        ("installed from a zip: unzip -> one line -> setup -> disable -> uninstall -> delete the folder", from_zip, {}),
     ]
     if os.environ.get("ACSTACK_E2E_LIVE") == "1":
         scenarios.append(("live setup conversation", live_setup, {}))

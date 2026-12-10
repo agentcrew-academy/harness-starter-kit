@@ -1,6 +1,6 @@
 # ac-stack 規格（免費版）
 
-> 版本：2026-12-10 初稿。實作者：週日（2026-12-13）接手的模型。
+> 版本：2026-12-10 第二版（加入 zip 安裝；兩個市集、排程後端、預設規則都已定案）。實作者：週日（2026-12-13）接手的模型。
 > 讀法：這份文件講「要做出什麼」與「為什麼這樣切」。每個行為的精確定義在測試裡，兩者不一致時以測試為準並回報。
 > 付費版 `ac-stack-pro` 的規格在另一個 repo 的 `docs/plans/ac-stack-pro-spec.md`，這裡只寫免費版與兩者的接面。
 
@@ -123,13 +123,15 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | S2 | `card_status.py` | `--kb K --today D` | 不寫 | JSON：`exists`、`due`、`next_review` |
 | R1 | `make_review.py` | `ITEMS.json --kb K`；`--from-rules RULES.json --kb K` | 知識庫 `_system/taste/reviews/<review_id>.html` | 最後一行印出頁面路徑；超過七題拒絕；規則頁不受七題與引用系統卡的限制，並把規則清單嵌在頁面裡給 `apply_rules.py` 讀；頁面離線可開、內文不能破壞頁面、腳本是合法 JavaScript；有系統卡時每題要有 `because` 與逐字的 `card.quote` |
 | R2 | `apply_rules.py` | `--kb K --reply REPLY.txt` | 知識庫 `_system/rules.md`、`_system/rules-state.json` | 回覆格式沿用 11/28 審閱頁；只管 `<!-- ac-stack:rules:start -->` 到 `end` 之間；使用者選過的不被後來的預設蓋掉；只寫意見沒選的題目放進輸出的 `ask`，不代猜；別頁的回覆拒絕（2） |
-| R3 | `rules/default-rules.json` | （資料） | | `version` 形如 `2026.12`；8 到 15 條；每條有 `id`、`title`、`text`、`why`、`rec`、`tier: "free"`；不含任何私人資訊 |
+| R3 | `rules/default-rules.json` | （資料） | | `version` 形如 `2026.12`；恰好 16 條；每條有 `id`、`title`、`text`、`why`、`rec`、`tier: "free"`；不含任何私人資訊 |
 | B1 | `build_dashboard.py` | `<kb> --today D` | 知識庫 `dashboard/index.html` | stdout 一行 `masters= open= review= stray= unread=`；知識庫內 `_system/bin/` 的副本要能不靠外掛單獨跑 |
 | A1 | （外掛本身） | `claude plugin validate --strict` | | 五個 skill 都在；skill 指到的檔都存在；不寫死安裝路徑；版本不是 0.0.0 |
-| E1 | 情境測試 | `tests/ac-stack/evals/run_evals.py` | | 每個指令觸發對的 skill；無關請求不觸發；設定與審閱另有四個「拿掉一段說明」的對照組（第 9 節） |
-| E2 | 端到端 | `tests/ac-stack/e2e/run.sh` | | 乾淨環境三條路（第 9 節） |
+| E1 | 情境測試 | `tests/ac-stack/evals/run_evals.py` | | 每個指令觸發對的 skill；無關請求不觸發；設定與審閱另有四個「拿掉一段說明」的對照組（第 10 節） |
+| E2 | 端到端 | `tests/ac-stack/e2e/run.sh` | | 乾淨環境四條路（第 10 節） |
+| Z1 | `tools/build_zip.py`（repo 根目錄，不在外掛裡） | `--out DIR [--repo REPO]` | `DIR/ac-stack-<版本>.zip` | 最後一行印出 zip 路徑；內容與規矩見第 9 節 |
+| Z2 | zip 的安裝行為 | `tests/ac-stack/test_plugin_zip.py` | | 解壓後一行裝好；蓋過去能更新；和 repo 來源互換只有一份；資料區保留（第 9 節） |
 
-預設規則的候選清單由使用者另外審閱，裁決後把「採納且層級是免費」的那幾條寫進 `rules/default-rules.json`。候選檔在付費版 repo 的 `docs/plans/default-rules-candidates.json`。
+**預設規則已定案（Dustin 2026-12-10 裁決）**：定案清單在付費版 repo 的 `docs/plans/default-rules-candidates.json`，共 34 條，免費 16 條、付費 18 條。`rules/default-rules.json` 就是其中層級是免費的 16 條，`rec` 照抄（那是學員在審閱頁預設看到的選項）。
 
 ## 6. 設定值（userConfig）：為什麼不用
 
@@ -176,26 +178,111 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 
 ## 8. 兩個外掛怎麼接
 
+**已定案（Dustin 2026-12-10 同意）：兩個市集，付費版用跨市集白名單依賴免費版。**
+
 - 付費版依賴免費版：付費版的 `plugin.json` 宣告 `dependencies: [{"name": "ac-stack", "marketplace": "agentcrew-harness"}]`，付費版市集宣告 `allowCrossMarketplaceDependenciesOn: ["agentcrew-harness"]`。
 - 為什麼不是「同一個市集加 git-subdir」：實測過，先裝免費版再裝付費版會裝出兩份 `ac-stack`（各屬一個市集）。跨市集白名單在兩種安裝順序下都只有一份。細節與測試在付費版規格 N1。
 - 所以**這個 repo 的市集名稱 `agentcrew-harness` 與外掛名稱 `ac-stack` 是對外合約，不能改**。
 - 付費版不重做設定：它用同一個知識庫、同一張系統卡，只在 `_system/` 底下多放自己的檔案。
 
-## 9. 測試（四層）
+## 9. 從 zip 安裝
+
+付費學員的主要交付路徑之一：不需要 GitHub 帳號，也不需要私有 repo 的讀取權限。兩個外掛各出一個 zip。
+
+### 9.1 官方依據
+
+| 官方說法 | 出處 |
+|---|---|
+| `claude plugin marketplace add` 可以收本機資料夾路徑（`./path`、`/path`、`~/path`），資料夾裡要有 `.claude-plugin/marketplace.json` | https://code.claude.com/docs/en/plugins/cli-reference.md |
+| 從本機路徑加入的市集，裡面用相對路徑列的外掛是就地載入：每次開新對話都讀當下的檔案，不看版本號，改了不必升版 | https://code.claude.com/docs/en/plugins/loading.md |
+| 同一個名稱的市集，一個使用者只能登記一個 | https://code.claude.com/docs/en/plugins/marketplace-reference.md |
+| `--plugin-dir` 可以直接吃資料夾或 `.zip`，但只在那一次對話有效，不算安裝 | https://code.claude.com/docs/en/plugins/cli-reference.md |
+| `marketplace remove` 會連同解除安裝該市集的外掛並刪掉外掛資料區 | https://code.claude.com/docs/en/plugins/cli-reference.md |
+
+所以 zip 走「解壓成一個資料夾，把那個資料夾當成本機市集加入」。**不用 `--plugin-dir x.zip`**：它每次對話都要重打，關掉對話就沒了，不符合「裝一次」的需求。
+
+### 9.2 zip 長什麼樣子（Z1）
+
+檔名 `ac-stack-<版本>.zip`，解壓後是單一資料夾 `ac-stack/`：
+
+```
+ac-stack/
+  .claude-plugin/marketplace.json   重新產生的：市集名稱仍是 agentcrew-harness，只列 ac-stack 一筆，來源 ./plugins/ac-stack
+  INSTALL.md                        安裝、更新、移除各一行指令，寫明版本號
+  LICENSE                           repo 有就帶
+  plugins/ac-stack/**               外掛本體
+```
+
+- **市集名稱不能換**。付費版的依賴寫死 `ac-stack@agentcrew-harness`，zip 裡的市集換了名字，付費版就找不到它。
+- **不夾帶**：`tests/`、`docs/`、repo 裡其他外掛、外掛底下的 `evals/`、`_deps/`、`results/`、`__pycache__`、`.pyc`、`.git`、`.env*`、`.DS_Store`。
+- 版本是 `0.0.0`（骨架）時拒絕打包，結束碼 2。
+- 同樣的內容打兩次，zip 逐位元組相同（時間戳固定、順序固定），學員回報問題時可以用雜湊值確認拿到的是哪一包。
+- 打包不改 repo 裡任何檔案。
+
+### 9.3 一行安裝指令
+
+解壓後，在 zip 所在的資料夾（例如「下載」）打：
+
+```
+claude plugin marketplace add ./ac-stack && claude plugin install ac-stack@agentcrew-harness
+```
+
+`INSTALL.md` 必須逐字含這一行。它還必須寫明：**解壓出來的資料夾不要刪、不要移**（市集登記的是這個路徑）。
+
+### 9.4 兩個 zip 之間的依賴
+
+付費 zip 解壓成 `ac-stack-pro/`，是另一個市集（`agentcrew-pro`），白名單照舊指向 `agentcrew-harness`。兩個資料夾各自是一個本機市集，依賴的解法和 git 安裝完全一樣，沒有特例。付費版 `INSTALL.md` 的一行是：
+
+```
+claude plugin marketplace add ./ac-stack && claude plugin marketplace add ./ac-stack-pro && claude plugin install ac-stack-pro@agentcrew-pro
+```
+
+付費 zip **不夾帶免費版**（夾帶就會回到「裝出兩份」的老問題），所以付費學員會拿到兩個 zip。細節與測試在付費版規格 Z3。
+
+### 9.5 怎麼更新
+
+把新的 zip 解壓，**蓋過同一個資料夾**，然後：
+
+```
+claude plugin marketplace update agentcrew-harness
+claude plugin update ac-stack@agentcrew-harness
+```
+
+- 每次發版都要升版本號，zip 檔名帶版本，學員才分得出新舊。
+- 官方文件說本機路徑的外掛就地載入、不被版本號鎖住；但在這台機器實測（2.1.341），`plugin install` 之後 `plugin list` 顯示的安裝位置在快取資料夾。所以**不依賴「蓋過去就自動生效」**，更新一律請學員打上面兩行。測試驗的是：蓋過去加這兩行之後，版本確實變成新的。
+- 不要叫學員用 `marketplace remove` 再重加：那會刪掉外掛資料區（裡面記著知識庫在哪）。知識庫本身不受影響，站在知識庫裡叫用仍然認得（第 6 節的備援），但沒有必要多繞一圈。
+
+### 9.6 zip 和 git 互換會不會裝出兩份
+
+不會。同名市集只能登記一個；對同一個名稱再 `marketplace add` 一次別的來源，實測結果是把來源換掉（訊息：`was already added from … and now points at …`），已安裝的外掛改從新來源更新，仍然只有一份。外掛資料區在換來源後保留。換完之後照 9.5 的兩行更新一次。
+
+**一個要寫進 `INSTALL.md` 的例外**：已經用 git 加過 `agentcrew-harness`、而且在用裡面其他外掛（例如 `claim-guard`）的人，不要用免費版的 zip。zip 裡的市集只列 `ac-stack`，把來源換過去之後，其他外掛就收不到更新了。這種人直接 `claude plugin install ac-stack@agentcrew-harness`。
+
+### 9.7 測試
+
+| 條目 | 測試 | 條數 |
+|---|---|---|
+| Z1 zip 的內容 | `unit/test_build_zip.py` | 9 |
+| Z2 安裝、更新、互換 | `test_plugin_zip.py`（真的 `claude plugin` 指令，拋棄式設定資料夾） | 5 |
+| 端到端 | `e2e/chain.py` 的 `from_zip`：解壓→一行安裝→設定→審閱→關掉→移除→刪掉解壓的資料夾→知識庫與指標還能用 | 1 條路 |
+
+沒驗到的：真正的 git 來源（測試用 repo 的本機資料夾當替身）；Windows 舊版 PowerShell 不支援 `&&`，一行指令要拆成兩行打，沒有實機試過。
+
+## 10. 測試（四層）
 
 | 層 | 數量 | 指令 | 說明 |
 |---|---|---|---|
-| 1 單元 | 100 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
-| 2 驗證 | 6 條 | `tests/ac-stack/run_all.sh validate` | 包 `claude plugin validate --strict` |
+| 1 單元 | 109 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
+| 2 驗證與 zip 安裝 | 11 條 | `tests/ac-stack/run_all.sh validate` | `claude plugin validate --strict`（6）與 zip 安裝（5） |
 | 3 情境 | 10 個案例＋4 個對照組 | `tests/ac-stack/run_all.sh eval` | 用模型額度；`--runs 1 --only trigger` 是省錢跑法 |
-| 4 端到端 | 3 條路（加 `--live` 多 1 條） | `tests/ac-stack/run_all.sh e2e` | Docker；免登入 |
+| 4 端到端 | 4 條路（加 `--live` 多 1 條） | `tests/ac-stack/run_all.sh e2e` | Docker；免登入 |
 
 - **對照組**：把 skill 的某一段說明拿掉再跑同一個案例，分數要掉 0.3 以上，證明那段文字真的有用。四段標題固定：`## 讀對話紀錄前先取得同意`、`## 先掃描現有環境`（setup）、`## 送審前先篩選`、`## 免費版不記判例`（review）。如果實作時發現不靠那段文字也做得到，把那段刪掉，對照組一樣算過。
 - **端到端為什麼選 Docker 而不是新開 macOS 帳號**：一個指令就能跑、每次都是全新環境、不需要管理員權限、CI 也能跑。代價是容器是 Linux，macOS 專屬的行為（付費版的 launchd 排程）只能靠單元測試驗檔案格式。
-- **端到端的三條路**：完整生命週期（安裝→設定→審閱→關掉→重開→移除→重裝）；11/28 舊學員搬家；已經有 CLAUDE.md、hook、skill 與 Obsidian vault 的人。設定對話在這層用「設定 skill 會跑的同一串指令」代替；`--live` 才用真的對話，需要使用者自己匯出登入權杖。
+- **端到端的四條路**：完整生命週期（安裝→設定→審閱→關掉→重開→移除→重裝）；11/28 舊學員搬家；已經有 CLAUDE.md、hook、skill 與 Obsidian vault 的人；從 zip 安裝（第 9 節）。設定對話在這層用「設定 skill 會跑的同一串指令」代替；`--live` 才用真的對話，需要使用者自己匯出登入權杖。
 - 每條測試都有斷言，零斷言會被判失敗；功能還沒做時失敗訊息以 `NOT IMPLEMENTED` 開頭。
 
-## 10. 路線圖
+## 11. 路線圖
 
 | 階段 | 內容 |
 |---|---|
@@ -204,7 +291,7 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | v2 | Codex、Cursor 的外掛資訊檔；Windows 實機驗證；儀表板 mod |
 | 之後 | 派工自動化讀主檔待辦；多知識庫 |
 
-## 11. 已知取捨
+## 12. 已知取捨
 
 - **規則靠 CLAUDE.md 那一行被讀到**，不是每次對話強制注入。模型有可能沒去讀。這是已拍板的取捨（不用 SessionStart 注入），換來的是外掛移除後一切照常。
 - **免費版沒有任何自動檢查**。知識庫格式跑掉不會有人提醒，那是付費版守門的工作。

@@ -19,7 +19,7 @@ class DefaultRules(SpecTestCase):
 
     def test_every_rule_is_explained_and_has_a_recommendation(self):
         rules = self.load()["rules"]
-        self.assertTrue(8 <= len(rules) <= 15, len(rules))
+        self.assertEqual(len(rules), 16, "the owner decided on 16 free-tier rules (2026-12-10)")
         for r in rules:
             for key in ("id", "title", "text", "why"):
                 self.assertTrue(str(r.get(key, "")).strip(), (r.get("id"), key))
