@@ -30,6 +30,7 @@ TAG = "ac-stack:pointer"
 MARK_RE = re.compile(r"<!-- ac-stack:pointer(?P<flags>[a-z ,-]*)-->")
 CARD = Path("_system") / "taste" / "system-card.md"
 RULES = Path("_system") / "rules.md"
+LESSONS = Path("_system") / "taste" / "lessons.md"
 
 
 def card_path(kb):
@@ -40,7 +41,8 @@ def make_line(kb, flags=()):
     kb = Path(kb).expanduser().resolve()
     mark = "<!-- %s%s -->" % (TAG, "".join(" " + f for f in flags))
     return ("每次對話開始、或要做取捨與方向判斷之前，先讀我的系統卡認識我：%s"
-            "（我採納的規則在 %s）%s" % (kb / CARD, kb / RULES, mark))
+            "（我採納的規則在 %s）。每次我指出你做錯了（寫錯、漏掉、不是這樣），"
+            "改好之後一定要記進錯題本 %s，有裝 ac-stack 就叫它的 lessons，不用先問我，記了用一句話告訴我%s" % (kb / CARD, kb / RULES, kb / LESSONS, mark))
 
 
 def read_bytes(path):

@@ -1,4 +1,4 @@
-"""SPEC A1 (the plugin is a valid, portable, link-free package): `claude plugin validate --strict` accepts the plugin, the five commands exist as skills, nothing in a skill points at a file that is not shipped, and the free plugin installs no hooks."""
+"""SPEC A1 (the plugin is a valid, portable, link-free package): `claude plugin validate --strict` accepts the plugin, the six commands exist as skills, nothing in a skill points at a file that is not shipped, and the free plugin installs no hooks."""
 import json
 import re
 import shutil
@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from _support import SpecTestCase, PLUGIN, REPO, NOT_IMPLEMENTED
 
-SKILLS = ("setup", "review", "kb", "dashboard", "card")
+SKILLS = ("setup", "review", "kb", "dashboard", "card", "lessons")
 
 
 def validate(path, *flags):
@@ -29,7 +29,7 @@ class PluginPackage(SpecTestCase):
         self.assertEqual(code, 0, json.dumps(report.get("manifest"), ensure_ascii=False)[:1500])
         self.assertTrue(report["success"])
 
-    def test_the_five_commands_are_provided_as_skills(self):
+    def test_the_six_commands_are_provided_as_skills(self):
         self.require_skills()
         _, report = validate(PLUGIN)
         provided = json.dumps(report["provides"]["skills"], ensure_ascii=False)

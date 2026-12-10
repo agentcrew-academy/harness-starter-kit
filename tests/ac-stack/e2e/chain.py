@@ -22,12 +22,31 @@ OWN_SETTINGS = {
 OLD_BLOCK = "\n## 我的品味系統\n- 每次對話開始先讀 ~/.claude/skills/taste-system/my-taste/system-card.md 認識我。\n"
 
 
+def one_lesson(s):
+    """The lessons skill's commands: a correction is recorded, seen again on another day, then becomes a rule."""
+    work = s.kb / "_system" / "taste" / "_work"
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "lesson.json").write_text(json.dumps({
+        "title": "課程文案沒寫上課方式", "wrong": "線上課寫成做完帶回家",
+        "correction": "我們是線上課", "avoid": "寫課程文案前先確認上課方式"}, ensure_ascii=False), encoding="utf-8")
+    first = json.loads(s.script("lessons.py", "add", "--kb", s.kb, "--json", work / "lesson.json", "--today", "2026-12-10").stdout)
+    s.equal(first["id"], "L-0001", "the first lesson gets the first number")
+    s.check(not first["due"], "one mistake on one day is not yet a rule question")
+    again = json.loads(s.script("lessons.py", "seen", "--kb", s.kb, "--id", "L-0001", "--today", "2026-12-12").stdout)
+    s.check(again["due"], "the same mistake on a second day must ask whether to make it a rule")
+    s.script("lessons.py", "decide", "--kb", s.kb, "--id", "L-0001", "--accept")
+    s.check("寫課程文案前先確認上課方式（錯題本 L-0001）" in (s.kb / "_system" / "rules.md").read_text(encoding="utf-8"),
+            "an accepted lesson must land in the owner's rules")
+    s.check("L-0001" in (s.kb / "_system" / "taste" / "lessons.md").read_text(encoding="utf-8"), "the lessons book is plain markdown in the knowledge base")
+
+
 def lifecycle(s):
-    """install -> setup -> one review -> disable -> enable -> uninstall -> reinstall."""
+    """install -> setup -> one review -> one lesson -> disable -> enable -> uninstall -> reinstall."""
     s.install_free()
     scan = s.scripted_setup()
     s.equal(scan["conflicts"], [], "a clean machine has nothing to resolve")
     s.one_review()
+    one_lesson(s)
     (s.kb / "projects" / "launch.md").write_text(MASTER, encoding="utf-8")
     s.script("build_dashboard.py", s.kb, "--today", "2026-12-13")
     s.equal(s.script("kb_locate.py", "get", "--data-dir", s.data_dir, "--cwd", s.home).stdout.strip(), str(s.kb),
@@ -188,7 +207,7 @@ def live_setup(s):
 
 def main():
     scenarios = [
-        ("lifecycle: install -> setup -> review -> disable -> enable -> uninstall -> reinstall", lifecycle, {}),
+        ("lifecycle: install -> setup -> review -> lesson -> disable -> enable -> uninstall -> reinstall", lifecycle, {}),
         ("11/28 workshop student moves in", legacy_student, {}),
         ("owner already has CLAUDE.md, hooks, a skill and an Obsidian vault", existing_harness, {}),
         ("installed from a zip: unzip -> one line -> setup -> disable -> uninstall -> delete the folder", from_zip, {}),

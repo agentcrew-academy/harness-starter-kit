@@ -45,6 +45,7 @@ python3 tests/ac-stack/tools/red_check.py    # 最後一行要是 RED FOR THE RI
 | 10 | 跑情境測試，照結果調整 skill 的描述與內文 | `evals/run_evals.py`：10 個案例＋4 個對照組 | 先 `--runs 1 --only trigger` 全過，再不帶參數跑一次，最後一行 `EVAL RESULT: PASS` |
 | 11 | 跑端到端，修到四條路都過 | `e2e/run.sh`：4 條 | 最後一行 `E2E RESULT: PASS (4 scenarios, 0 failed)` |
 | 12 | （2026-12-10 追加，體驗測試後 Dustin 決定）`kb_access.py`：經同意把知識庫加進使用者設定的 `additionalDirectories`；setup 第 8 步多問一次 | `unit/test_kb_access.py`（8）；端到端的開箱流程與「已有自己的設定」那條路都驗這一項 | 第 1 層全綠；端到端四條路全過 |
+| 13 | （2026-12-10 追加，Dustin 要錯題本，放免費版由我決定）`lessons.py` 與 `lessons` skill；情境測試加觸發案例、行為案例與「## 他糾正你的時候」對照組 | `unit/test_lessons.py`（11）、`test_plugin_validate.py` 的 skill 清單加一個 | 第 1、2 層全綠；haiku 跑情境測試 `EVAL RESULT: PASS` |
 
 ### 各步要注意的事
 

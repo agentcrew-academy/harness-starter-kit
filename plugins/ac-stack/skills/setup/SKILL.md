@@ -50,7 +50,7 @@ description: "ac-stack 第一次開箱設定：讀紀錄加訪談寫系統卡、
 | 5 | （搬過來的就有系統卡了：讀它，問他要不要用這次的紀錄更新，要的話照 card 的流程） | |
 | 6 | 寫系統卡與證據卡。系統卡分段貼給他看、問「哪一句不像你」，改完才存；證據卡只是系統卡的出處，不再逐段念給他確認，跟系統卡一起存，告訴他一句「我也把你說過的原話留底了，想看隨時跟我說」 | 寫法：`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ref.py" setup/system-card` |
 | 7 | 記住知識庫位置 | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/kb_locate.py" set --data-dir "${CLAUDE_PLUGIN_DATA}" --kb <kb>` |
-| 8 | 先給他看要加進 CLAUDE.md 的那一行，說明「每次對話 AI 都會先讀你的系統卡」，他同意才加。接著另外問一次：「以後不管你在哪個資料夾打開 Claude（終端機或桌面版都一樣），我讀你的知識庫都不用再跳出英文視窗問你，要不要開？這會在 Claude 的設定檔加一項，只放知識庫這個資料夾，其他設定不動，想關隨時跟我說。」他同意才加 | `claude_md_pointer.py preview --file ~/.claude/CLAUDE.md --kb <kb>`，同意後把 `preview` 換成 `add`；讀取許可用 `kb_access.py preview --settings ~/.claude/settings.json --kb <kb>`，同意後換成 `add`（都在 `${CLAUDE_PLUGIN_ROOT}/scripts/`）。結束碼 2 是他的設定檔格式不對，不要硬改，告訴他設定檔要先修好、這一項先跳過 |
+| 8 | 先給他看要加進 CLAUDE.md 的那一行，說明「每次對話 AI 都會先讀你的系統卡；你糾正 AI 做錯的事，它會記進錯題本」，他同意才加。接著另外問一次：「以後不管你在哪個資料夾打開 Claude（終端機或桌面版都一樣），我讀你的知識庫都不用再跳出英文視窗問你，要不要開？這會在 Claude 的設定檔加一項，只放知識庫這個資料夾，其他設定不動，想關隨時跟我說。」他同意才加 | `claude_md_pointer.py preview --file ~/.claude/CLAUDE.md --kb <kb>`，同意後把 `preview` 換成 `add`；讀取許可用 `kb_access.py preview --settings ~/.claude/settings.json --kb <kb>`，同意後換成 `add`（都在 `${CLAUDE_PLUGIN_ROOT}/scripts/`）。結束碼 2 是他的設定檔格式不對，不要硬改，告訴他設定檔要先修好、這一項先跳過 |
 | 9 | 預設規則審閱頁：逐條決定採不採納 | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/make_review.py" --from-rules "${CLAUDE_PLUGIN_ROOT}/rules/default-rules.json" --kb <kb>`，幫他打開最後一行印出的頁面；同時告訴他，不想操作網頁的話，直接在對話裡說哪幾條不要就好（先把規則用白話分組摘要給他，每批不超過五條）。他貼回裁決時存成檔，跑 `apply_rules.py --kb <kb> --reply <那個檔>`；在對話裡用說的，就照他說的把裁決寫成同樣格式的回覆檔再跑；輸出的 `ask` 有編號就逐條問他 |
 
 每一步做完用一兩句話說剛剛做了什麼，需要他決定的地方停下來等他回答。第 3、4、6、8 步會寫檔，一定等他明確選了才做。
@@ -98,7 +98,7 @@ claude.ai 網頁、ChatGPT、Codex、Gemini 的紀錄怎麼拿，見 `python3 "$
 2. CLAUDE.md 加了哪一行（貼出那一行）；沒加就說沒加、系統卡只有叫出 ac-stack 時才會被讀。讀取許可開了沒有（開了就說「以後讀知識庫不會再跳英文框」）。
 3. 怎麼拿掉：想移除那一行，直接跟你說「幫我拿掉 CLAUDE.md 那一行」就好（你會跑 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claude_md_pointer.py" remove --file ~/.claude/CLAUDE.md`）；讀取許可也一樣，說「幫我關掉讀知識庫的許可」就好（你會跑 `kb_access.py remove --settings ~/.claude/settings.json --kb <kb>`）。移除外掛不會刪知識庫，知識庫和系統卡都是他的；那一行和那一項許可也會留著，要拿掉請在移除外掛之前說。
 
-再一句話介紹之後怎麼用：要他決定的事說「做成審閱頁」、整理專案說「建主檔」、看全貌說「刷新儀表板」、每月說「更新系統卡」。
+再一句話介紹之後怎麼用：要他決定的事說「做成審閱頁」、整理專案說「建主檔」、看全貌說「刷新儀表板」、每月說「更新系統卡」。再補一句：你做錯被他糾正時會自動記進錯題本，同一種錯在兩天出現，你會問他要不要寫成規則。
 
 最後預告三件日常會遇到、但不是出錯的事：
 

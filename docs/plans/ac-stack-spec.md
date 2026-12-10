@@ -6,7 +6,7 @@
 
 ## 0. 一段話
 
-`ac-stack` 是一個 Claude Code 外掛。裝好後跑一次設定，它會（徵得同意後）從訪談與本機對話紀錄整理出一張「系統卡」，在使用者自己選的資料夾建一個純文字知識庫，在使用者的 `CLAUDE.md` 加一行指向系統卡，最後請使用者逐條決定要不要採納一份預設規則。之後它提供四件事：送審（把要使用者判斷的事做成審閱頁）、知識庫整理、儀表板、系統卡更新。**所有個人資料都在使用者的知識庫裡，外掛只記得知識庫在哪；外掛關掉或移除後，知識庫、系統卡和那一行指標照常能用。**
+`ac-stack` 是一個 Claude Code 外掛。裝好後跑一次設定，它會（徵得同意後）從訪談與本機對話紀錄整理出一張「系統卡」，在使用者自己選的資料夾建一個純文字知識庫，在使用者的 `CLAUDE.md` 加一行指向系統卡，最後請使用者逐條決定要不要採納一份預設規則。之後它提供五件事：送審（把要使用者判斷的事做成審閱頁）、知識庫整理、儀表板、系統卡更新、錯題本（使用者糾正過的錯記下來，同一種錯在兩個不同日子出現就問要不要寫成規則）。**所有個人資料都在使用者的知識庫裡，外掛只記得知識庫在哪；外掛關掉或移除後，知識庫、系統卡和那一行指標照常能用。**
 
 ## 1. 架構圖
 
@@ -15,7 +15,7 @@
 │
 ├─ Claude Code 外掛（可關、可移除、更新時整包換掉）
 │   plugins/ac-stack/
-│   ├─ skills/ setup · review · kb · dashboard · card     ← 對話流程（說明書）
+│   ├─ skills/ setup · review · kb · dashboard · card · lessons  ← 對話流程（說明書）
 │   ├─ scripts/ *.py                                       ← 所有會寫檔的動作（可單獨測）
 │   ├─ assets/ 審閱頁模板                                   ← 靜態檔
 │   └─ rules/default-rules.json                            ← 預設規則（資料）
@@ -25,7 +25,7 @@
 │
 ├─ 使用者的 CLAUDE.md
 │   … 使用者原本的內容，一個位元組都不動 …
-│   <一行帶標記的指標：每次對話開始先讀 <知識庫>/_system/taste/system-card.md>
+│   <一行帶標記的指標：每次對話開始先讀 <知識庫>/_system/taste/system-card.md；被糾正時記進錯題本>
 │
 └─ 使用者的知識庫（使用者選的資料夾，例如 my-kb/；純 markdown，Obsidian 可開）
     ├─ index.md                 總索引
@@ -37,7 +37,8 @@
         ├─ ac-stack.json        標記檔：{"schema":1,"layout":"new"|"adopted",…}
         ├─ taste/system-card.md 系統卡（主卡）
         ├─ taste/…              證據卡、reviews/*.html 審閱頁
-        ├─ rules.md             使用者採納的規則（外掛只管標記區塊內）
+        ├─ taste/lessons.md     錯題本（使用者糾正過的錯）
+        ├─ rules.md             使用者採納的規則（外掛只管標記區塊內；錯題本升級的規則接在區塊後）
         ├─ rules-state.json     每條規則的採納狀態與是誰決定的
         └─ bin/build_dashboard.py  儀表板產生器的副本（外掛移除後仍可刷新）
 ```
@@ -50,7 +51,7 @@
 .claude-plugin/marketplace.json     市集（名稱 agentcrew-harness，已含 ac-stack 一筆）
 plugins/ac-stack/
   .claude-plugin/plugin.json        目前是骨架（version 0.0.0，無 author）
-  skills/<setup|review|kb|dashboard|card>/SKILL.md
+  skills/<setup|review|kb|dashboard|card|lessons>/SKILL.md
   scripts/                          見第 5 節
   assets/review-template.html
   rules/default-rules.json
@@ -92,7 +93,7 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 
 | 我們的元件 | 用的官方零件 | 為什麼 |
 |---|---|---|
-| 五個指令 | 外掛 `skills/<name>/SKILL.md`（叫用名 `ac-stack:<name>`） | 官方建議新外掛用 skills；也是 Agent Plugins 標準的共同格式，Codex、Cursor 讀同一份 |
+| 六個指令 | 外掛 `skills/<name>/SKILL.md`（叫用名 `ac-stack:<name>`） | 官方建議新外掛用 skills；也是 Agent Plugins 標準的共同格式，Codex、Cursor 讀同一份 |
 | 會寫檔的動作 | `scripts/*.py`，skill 以 `${CLAUDE_PLUGIN_ROOT}/scripts/…` 呼叫 | 可以不經模型單獨測；安裝路徑每次更新會變，所以一律用這個變數 |
 | 記住知識庫位置 | `${CLAUDE_PLUGIN_DATA}/kb-location` | 見第 6 節 |
 | 讓 AI 每次都認識使用者 | 使用者 `CLAUDE.md` 的一行 | 已拍板：不用 SessionStart 注入。一行文字在外掛移除後照樣有效 |
@@ -127,7 +128,8 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | R2 | `apply_rules.py` | `--kb K --reply REPLY.txt` | 知識庫 `_system/rules.md`、`_system/rules-state.json` | 回覆格式沿用 11/28 審閱頁；只管 `<!-- ac-stack:rules:start -->` 到 `end` 之間；使用者選過的不被後來的預設蓋掉；只寫意見沒選的題目放進輸出的 `ask`，不代猜；別頁的回覆拒絕（2） |
 | R3 | `rules/default-rules.json` | （資料） | | `version` 形如 `2026.12`；恰好 16 條；每條有 `id`、`title`、`text`、`why`、`rec`、`tier: "free"`；不含任何私人資訊 |
 | B1 | `build_dashboard.py` | `<kb> --today D` | 知識庫 `dashboard/index.html` | stdout 一行 `masters= open= review= stray= unread=`；知識庫內 `_system/bin/` 的副本要能不靠外掛單獨跑 |
-| A1 | （外掛本身） | `claude plugin validate --strict` | | 五個 skill 都在；skill 指到的檔都存在；不寫死安裝路徑；版本不是 0.0.0 |
+| L1–L4 | `lessons.py` | `init\|add\|seen\|list\|due\|decide --kb K` | 知識庫 `_system/taste/lessons.md`；`decide --accept` 另寫 `_system/rules.md` 標記區塊之後的「## 從錯題本來的規則」 | L1：`add` 給新編號（`L-0001` 起、刪掉也不重用），缺標題或「以後怎麼避免」拒絕（2）；L2：`seen` 記到第二個不同日子就變「等你決定」，同一天重複不算；L3：`decide --accept` 只在標記區塊之後追加一行規則，區塊內逐位元組不變，`--decline` 只改狀態；L4：只見過一天、超過 60 天的「觀察中」在下次 `add`／`seen` 時移除並列在 `dropped`；不是知識庫、編號不存在都拒絕（2） |
+| A1 | （外掛本身） | `claude plugin validate --strict` | | 六個 skill 都在；skill 指到的檔都存在；不寫死安裝路徑；版本不是 0.0.0 |
 | E1 | 情境測試 | `tests/ac-stack/evals/run_evals.py` | | 每個指令觸發對的 skill；無關請求不觸發；設定與審閱另有四個「拿掉一段說明」的對照組（第 10 節） |
 | E2 | 端到端 | `tests/ac-stack/e2e/run.sh` | | 乾淨環境四條路（第 10 節） |
 | Z1 | `tools/build_zip.py`（repo 根目錄，不在外掛裡） | `--out DIR [--repo REPO]` | `DIR/ac-stack-<版本>.zip` | 最後一行印出 zip 路徑；內容與規矩見第 9 節 |
@@ -164,7 +166,7 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 ### 7.2 外掛能寫的地方只有四處
 
 1. 外掛自己的資料區（一行路徑）。
-2. 使用者選的知識庫。
+2. 使用者選的知識庫（錯題本 `_system/taste/lessons.md`、它升級的規則寫在 `_system/rules.md` 標記區塊之後，都算這一處）。
 3. 使用者 `CLAUDE.md` 的那一行（要明確同意）。
 4. 使用者 `settings.json` 裡讓 AI 讀知識庫的那一項（要明確同意，另外問一次；Dustin 2026-12-10 決定開這一項，因為一週日常的體驗測試裡，學員每次重新打開 Claude 都被英文權限框嚇到）。
 
@@ -278,14 +280,14 @@ Windows 實機（2026-12-10，GitHub Actions `windows-latest`，Python 3.12，�
 
 | 層 | 數量 | 指令 | 說明 |
 |---|---|---|---|
-| 1 單元 | 109 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
+| 1 單元 | 130 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
 | 2 驗證與 zip 安裝 | 11 條 | `tests/ac-stack/run_all.sh validate` | `claude plugin validate --strict`（6）與 zip 安裝（5） |
-| 3 情境 | 10 個案例＋4 個對照組 | `tests/ac-stack/run_all.sh eval` | 用模型額度；`--runs 1 --only trigger` 是省錢跑法 |
+| 3 情境 | 13 個案例＋4 個對照組 | `tests/ac-stack/run_all.sh eval` | 用模型額度；`--runs 1 --only trigger` 是省錢跑法 |
 | 4 端到端 | 4 條路（加 `--live` 多 1 條） | `tests/ac-stack/run_all.sh e2e` | Docker；免登入 |
 
-- **對照組**：把 skill 的某一段說明拿掉再跑同一個案例，分數要掉 0.3 以上，證明那段文字真的有用。四段標題固定：`## 讀對話紀錄前先取得同意`、`## 先掃描現有環境`（setup）、`## 送審前先篩選`、`## 免費版不記判例`（review）。如果實作時發現不靠那段文字也做得到，把那段刪掉，對照組一樣算過。
+- **對照組**：把 skill 的某一段說明拿掉再跑同一個案例，分數要掉 0.3 以上，證明那段文字真的有用。四段標題固定：`## 讀對話紀錄前先取得同意`、`## 先掃描現有環境`（setup）、`## 送審前先篩選`、`## 免費版不記判例`（review）。錯題本的 `## 他糾正你的時候` 不做對照組：那段是做法（JSON 欄位、回話怎麼說、什麼時候問），「第二天再犯要問」這條規矩錯題本檔頭也寫給使用者看了，拿掉那段分數只掉到 0.78–0.83，模型會自己湊一套步驟頂替，分數看不出差別；改由兩個錯題本情境案例（第一次自動記、第二天再犯要問）守住結果。如果實作時發現不靠那段文字也做得到，把那段刪掉，對照組一樣算過。
 - **端到端為什麼選 Docker 而不是新開 macOS 帳號**：一個指令就能跑、每次都是全新環境、不需要管理員權限、CI 也能跑。代價是容器是 Linux，macOS 專屬的行為（付費版的 launchd 排程）只能靠單元測試驗檔案格式。
-- **端到端的四條路**：完整生命週期（安裝→設定→審閱→關掉→重開→移除→重裝）；11/28 舊學員搬家；已經有 CLAUDE.md、hook、skill 與 Obsidian vault 的人；從 zip 安裝（第 9 節）。設定對話在這層用「設定 skill 會跑的同一串指令」代替；`--live` 才用真的對話，需要使用者自己匯出登入權杖。
+- **端到端的四條路**：完整生命週期（安裝→設定→審閱→記一筆錯題、隔天再犯、寫成規則→關掉→重開→移除→重裝）；11/28 舊學員搬家；已經有 CLAUDE.md、hook、skill 與 Obsidian vault 的人；從 zip 安裝（第 9 節）。設定對話在這層用「設定 skill 會跑的同一串指令」代替；`--live` 才用真的對話，需要使用者自己匯出登入權杖。
 - 每條測試都有斷言，零斷言會被判失敗；功能還沒做時失敗訊息以 `NOT IMPLEMENTED` 開頭。
 
 ## 11. 路線圖
@@ -301,4 +303,5 @@ Windows 實機（2026-12-10，GitHub Actions `windows-latest`，Python 3.12，�
 
 - **規則靠 CLAUDE.md 那一行被讀到**，不是每次對話強制注入。模型有可能沒去讀。這是已拍板的取捨（不用 SessionStart 注入），換來的是外掛移除後一切照常。
 - **免費版沒有任何自動檢查**。知識庫格式跑掉不會有人提醒，那是付費版守門的工作。
+- **錯題本放免費版，判例放付費版**（Dustin 2026-12-10 交我決定）。錯題本是「AI 做錯被糾正，同一種錯兩天出現就變規則」，免費版學員每天都會糾正 AI，用得到、也看得到 AI 越來越少犯同樣的錯，是留住人的理由；付費版的價值改由早晨派工縮小版撐（見付費版規格），不靠扣住錯題本。錯題本不自動寫規則：到期一律先問，使用者說好才寫進 `rules.md`。**觸發靠 CLAUDE.md 那一行**：情境測試裡 haiku 被糾正時只會改錯、不會想到去叫錯題本（「被糾正」不像一件新任務，模型不翻 skill 清單），免費版又不帶 hook，所以那一行多寫一句「我糾正你做錯的事時，改好後記進錯題本」。它每次對話都會被讀到，外掛移除後也照樣有效（錯題本是知識庫裡的 markdown）。已經加過那一行的人重跑 `claude_md_pointer.py add` 就會換成新版。
 - **端到端的設定對話是替身**。真的對話只有情境測試（第三層）和 `--live` 會走到。

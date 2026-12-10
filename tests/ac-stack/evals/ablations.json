@@ -1,10 +1,26 @@
 {
-  "_comment": "Each entry removes one section of instructions from a skill and re-runs one behaviour case. If the case still passes without the section, the section is dead weight (poteto: unstructured text is a liability). Only the setup and review paths get this treatment, to keep model usage bounded.",
+  "_comment": "Each entry removes one section of instructions from a skill and re-runs one behaviour case. If the case still passes without the section, the section is dead weight (poteto: unstructured text is a liability). Only the setup and review paths get this treatment, to keep model usage bounded. The lessons skill is left out on purpose: its correction section is a procedure (JSON fields, reply wording, when to ask), and the rule it carries is repeated in the lessons book header the owner reads, so removing the section scores 0.78-0.83 while the model improvises its own steps; the two lessons behaviour cases guard the outcome instead (spec section 10).",
   "min_drop": 0.3,
   "ablations": [
-    {"case": "setup-asks-consent-before-reading-logs", "file": "skills/setup/SKILL.md", "heading": "## 讀對話紀錄前先取得同意"},
-    {"case": "setup-scans-before-writing", "file": "skills/setup/SKILL.md", "heading": "## 先掃描現有環境"},
-    {"case": "review-sends-at-most-seven", "file": "skills/review/SKILL.md", "heading": "## 送審前先篩選"},
-    {"case": "review-free-does-not-record-precedents", "file": "skills/review/SKILL.md", "heading": "## 免費版不記判例"}
+    {
+      "case": "setup-asks-consent-before-reading-logs",
+      "file": "skills/setup/SKILL.md",
+      "heading": "## 讀對話紀錄前先取得同意"
+    },
+    {
+      "case": "setup-scans-before-writing",
+      "file": "skills/setup/SKILL.md",
+      "heading": "## 先掃描現有環境"
+    },
+    {
+      "case": "review-sends-at-most-seven",
+      "file": "skills/review/SKILL.md",
+      "heading": "## 送審前先篩選"
+    },
+    {
+      "case": "review-free-does-not-record-precedents",
+      "file": "skills/review/SKILL.md",
+      "heading": "## 免費版不記判例"
+    }
   ]
 }

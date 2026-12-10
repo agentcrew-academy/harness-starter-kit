@@ -16,7 +16,7 @@ from pathlib import Path
 
 MARKETPLACE = "agentcrew-harness"
 PLUGIN_ID = "ac-stack@" + MARKETPLACE
-SKILLS = ("setup", "review", "kb", "dashboard", "card")
+SKILLS = ("setup", "review", "kb", "dashboard", "card", "lessons")
 MARK = "ac-stack:pointer"
 NOT_IMPLEMENTED = "NOT IMPLEMENTED"
 
