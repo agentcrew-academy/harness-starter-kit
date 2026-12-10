@@ -74,6 +74,29 @@ class BuildDashboard(SpecTestCase):
         self.ok(self.build(kb))
         self.assertNotIn("<script>alert(1)</script>", self.html(kb))
 
+    def test_a_finished_draft_links_to_its_file_and_only_ai_work_gets_a_hand_off_button(self):
+        kb = self.new_kb()
+        self.write(kb / "projects" / "c.md", "# c\n\n## 待辦\n"
+                   "- [/] 擬回信 誰:AI 成果:outputs/c/回信.md\n"
+                   "- [ ] 自己寄出回信 誰:我\n"
+                   "- [ ] 整理三個標題 誰:AI\n")
+        self.ok(self.build(kb))
+        html = self.html(kb)
+        self.assertIn('href="../outputs/c/%E5%9B%9E%E4%BF%A1.md"', html)
+        self.assertNotIn("成果:outputs", html)
+        mine = re.search(r"<li>(?:(?!</li>).)*自己寄出回信.*?</li>", html, re.S).group(0)
+        ai = re.search(r"<li>(?:(?!</li>).)*整理三個標題.*?</li>", html, re.S).group(0)
+        self.assertNotIn("button", mine)
+        self.assertIn("button", ai)
+
+    def test_the_newest_log_line_is_shown_whichever_way_the_log_is_ordered(self):
+        kb = self.new_kb()
+        self.write(kb / "projects" / "c.md", "# c\n\n## 待辦\n- [ ] x\n\n## 進度日誌\n"
+                   "- 2026-12-01：舊的那一條\n- 2026-12-09：新的那一條\n")
+        self.ok(self.build(kb))
+        self.assertIn("新的那一條", self.html(kb))
+        self.assertNotIn("舊的那一條", self.html(kb))
+
     def test_page_opens_offline(self):
         kb = self.kb()
         self.ok(self.build(kb))

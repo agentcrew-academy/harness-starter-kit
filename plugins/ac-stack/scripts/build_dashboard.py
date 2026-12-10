@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 
 DEFAULTS = {
     "page_title": "我的儀表板",
@@ -38,7 +39,7 @@ DEFAULTS = {
         "stray": "沒寫在主檔待辦段的待辦",
         "unread": "看不懂的行",
     },
-    "labels": {"me": "我", "ai": "AI 可以先做", "copy": "複製交辦指令", "copied": "已複製"},
+    "labels": {"me": "我", "ai": "AI 可以先做", "copy": "複製交辦指令", "copied": "已複製", "open": "打開成果"},
     "hide_projects": [],
     "hide_status": ["結束"],
     "mask_names": False,
@@ -48,6 +49,7 @@ DEFAULTS = {
 CHECK = re.compile(r"^\s*[-*]\s+\[( |/|x|X)\]\s*(.*)$")
 BULLET = re.compile(r"^\s*[-*]\s+(.*)$")
 DATE = r"(\d{4}-\d{1,2}-\d{1,2})"
+RESULT = "成果"
 SKIP_DIRS = {"sources", "_system", "dashboard", "outputs", ".git", "node_modules"}
 
 
@@ -111,7 +113,7 @@ def tag_value(text, name, pattern=r"([^\s，,。；;]+)"):
 
 
 def strip_tags(text, cfg):
-    for name in cfg["tags"].values():
+    for name in list(cfg["tags"].values()) + [RESULT]:
         text = re.sub(r"\s*" + re.escape(name) + r"\s*[:：]\s*[^\s，,。；;]+", "", text)
     return text.strip()
 
@@ -144,6 +146,7 @@ def parse_master(path, cfg):
     }
     section = ""
     in_code = False
+    logs = []
     for number, line in enumerate(lines[body_start:], start=body_start + 1):
         if line.strip().startswith("```"):
             in_code = not in_code
@@ -168,11 +171,27 @@ def parse_master(path, cfg):
             project["stray"].append((project["file"], number, line.strip()))
         if section == cfg["now_section"] and line.strip() and not project["now"]:
             project["now"] = line.strip()
-        if section == cfg["log_section"] and not project["log"]:
+        if section == cfg["log_section"]:
             bullet = BULLET.match(line)
             if bullet:
-                project["log"] = bullet.group(1).strip()
+                logs.append(bullet.group(1).strip())
+    project["log"] = newest_log(logs)
     return project
+
+
+def newest_log(logs):
+    """The newest log line: the latest leading date wins, so a log kept oldest-first still shows its last entry."""
+    if not logs:
+        return ""
+    dated = [(parse_date(m.group(1)) if m else None, text)
+             for text in logs for m in [re.match(DATE, text)]]
+    days = [d for d, _ in dated if d]
+    if not days:
+        return logs[0]
+    latest = max(days)
+    picks = [text for d, text in dated if d == latest]
+    ascending = len(days) > 1 and days == sorted(days) and days[0] < days[-1]
+    return picks[-1] if ascending else picks[0]
 
 
 def make_todo(check, project, number, cfg):
@@ -190,6 +209,7 @@ def make_todo(check, project, number, cfg):
         "text": strip_tags(text, cfg),
         "due": due,
         "who": tag_value(text, tags["who"]),
+        "result": tag_value(text, RESULT),
         "wait": tag_value(text, tags["wait"]),
         "since": parse_date(since_raw) if since_raw else None,
         "project": project["title"],
@@ -250,11 +270,24 @@ def todo_item(todo, kb, cfg, today, extra=""):
         bits.append(extra)
     bits.append(todo["project"])
     button = ""
-    if todo["state"] == "open" and not todo["wait"]:
+    mine = todo["who"] and todo["who"] not in cfg["ai_names"]
+    if todo["state"] == "open" and not todo["wait"] and not mine:
+        # Only work the owner may hand to AI gets a hand-off button; his own todos do not.
         button = '<button class="copy" data-prompt="%s">%s</button>' % (
             esc(prompt_for(todo, kb)), esc(cfg["labels"]["copy"]))
+    if todo["result"]:
+        button += ' <a class="out" href="%s">%s</a>' % (
+            esc(result_href(todo["result"])), esc(cfg["labels"]["open"]))
     return '<li><span class="t">%s</span><span class="m">%s</span>%s</li>' % (
         esc(todo["text"]), esc(" · ".join(bits)), button)
+
+
+def result_href(path):
+    """Link to a result file: kb-relative paths resolve from dashboard/, absolute ones become file:// links."""
+    path = path.replace("\\", "/")
+    if re.match(r"^(/|[A-Za-z]:/)", path):
+        return "file://" + ("" if path.startswith("/") else "/") + urllib.parse.quote(path, safe="/:")
+    return "../" + urllib.parse.quote(path)
 
 
 def block(title, items, empty="目前沒有"):
@@ -401,6 +434,7 @@ th,td{text-align:left;padding:8px 10px;border-top:1px solid var(--line);vertical
 th{color:var(--soft);font-weight:500;border-top:0}
 button.copy{font:inherit;font-size:13px;padding:2px 10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
 button.copy:hover{border-color:var(--ink)}
+a.out{font-size:13px;color:var(--ink)}
 </style></head><body>
 <header><h1>%(title)s</h1><p>%(stamp)s 產生 · %(summary)s · 這頁只是照抄主檔，要改內容請改主檔再重新產生</p></header>
 <main>
