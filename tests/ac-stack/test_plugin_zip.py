@@ -53,9 +53,19 @@ class ZipInstall(SpecTestCase):
             z.extractall(self.downloads)
         return self.downloads / "ac-stack"
 
+    def where(self, folder):
+        """A marketplace folder for an install line. Quoted for bash; bare on Windows, where cmd.exe
+        hands the quotes to the npm claude.cmd shim and the CLI then reads them as part of the path."""
+        if sys.platform == "win32":
+            assert " " not in str(folder), folder
+            return str(folder)
+        return '"%s"' % folder
+
     def sh(self, line):
         """Run a line from the install note the way the owner would: in the folder they unzipped into."""
-        proc = subprocess.run(["bash", "-c", line], capture_output=True, text=True, env=self.env, cwd=str(self.downloads), timeout=300)
+        # Windows: cmd.exe, where && chains like the PowerShell 7 the owner pastes into; elsewhere: bash.
+        shell = ["cmd", "/c", line] if sys.platform == "win32" else ["bash", "-c", line]
+        proc = subprocess.run(shell, capture_output=True, text=True, encoding="utf-8", errors="replace", env=self.env, cwd=str(self.downloads), timeout=300)
         self.assertEqual(proc.returncode, 0, "%s\n%s" % (line, (proc.stdout + proc.stderr)[-1500:]))
         return proc.stdout
 
@@ -74,7 +84,7 @@ class ZipInstall(SpecTestCase):
 
     def test_the_unzipped_folder_is_a_valid_marketplace(self):
         folder = self.unzip(self.source())
-        proc = subprocess.run(["claude", "plugin", "validate", str(folder)], capture_output=True, text=True, env=self.env, timeout=120)
+        proc = subprocess.run([shutil.which("claude") or "claude", "plugin", "validate", str(folder)], capture_output=True, text=True, encoding="utf-8", errors="replace", env=self.env, timeout=120)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_the_one_line_in_the_install_note_installs_the_plugin(self):
@@ -100,10 +110,10 @@ class ZipInstall(SpecTestCase):
         folder = self.unzip(self.source())
         self.sh(self.note_line(folder, "plugin install"))
         checkout = self.source()
-        self.sh("claude plugin marketplace add '%s'" % checkout)
+        self.sh("claude plugin marketplace add %s" % self.where(checkout))
         self.assertEqual(list(self.installed()), [FREE])
         self.assertEqual([m["path"] for m in self.marketplaces()], [str(checkout)])
-        self.sh("claude plugin marketplace add '%s'" % folder)
+        self.sh("claude plugin marketplace add %s" % self.where(folder))
         self.assertEqual(list(self.installed()), [FREE])
         self.assertEqual([m["path"] for m in self.marketplaces()], [str(folder)])
 
@@ -114,7 +124,7 @@ class ZipInstall(SpecTestCase):
         data = self.root / "cfg" / "plugins" / "data" / "ac-stack-agentcrew-harness"
         data.mkdir(parents=True, exist_ok=True)
         (data / "kb-location").write_text("/somewhere/my-kb\n", encoding="utf-8")
-        self.sh("claude plugin marketplace add '%s'" % self.source())
+        self.sh("claude plugin marketplace add %s" % self.where(self.source()))
         self.assertEqual((data / "kb-location").read_text(encoding="utf-8"), "/somewhere/my-kb\n")
 
 

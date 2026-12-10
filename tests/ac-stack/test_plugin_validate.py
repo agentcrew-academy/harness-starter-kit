@@ -13,7 +13,7 @@ def validate(path, *flags):
     claude = shutil.which("claude")
     if not claude:
         raise RuntimeError("environment: the claude CLI is not on PATH")
-    proc = subprocess.run([claude, "plugin", "validate", str(path), "--json", *flags], capture_output=True, text=True, timeout=120)
+    proc = subprocess.run([claude, "plugin", "validate", str(path), "--json", *flags], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     return proc.returncode, json.loads(proc.stdout)
 
 

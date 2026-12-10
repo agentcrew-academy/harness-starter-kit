@@ -34,6 +34,12 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
+# Windows pipes default to the ANSI code page (cp1252, cp950...), which cannot print every
+# character in Chinese text; Claude Code reads UTF-8. Speak UTF-8 on every platform.
+for _stream in (sys.stdin, sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 # wrappers Claude Code puts into user turns; anything else starting with "<" is kept
 WRAPPER_PREFIXES = (
     "<command-name>", "<command-message>", "<command-args>", "<local-command",

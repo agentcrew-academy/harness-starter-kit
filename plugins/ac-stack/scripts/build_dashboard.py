@@ -20,6 +20,12 @@ import re
 import sys
 import urllib.parse
 
+# Windows pipes default to the ANSI code page (cp1252, cp950...), which cannot print every
+# character in Chinese text; Claude Code reads UTF-8. Speak UTF-8 on every platform.
+for _stream in (sys.stdin, sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 DEFAULTS = {
     "page_title": "我的儀表板",
     "todo_section": "待辦",
@@ -235,7 +241,7 @@ def scan_outside(kb):
             for number, line in enumerate(read_text(path).split("\n"), start=1):
                 check = CHECK.match(line)
                 if check and check.group(1) == " ":
-                    found.append((os.path.relpath(path, kb), number, line.strip()))
+                    found.append((os.path.relpath(path, kb).replace(os.sep, "/"), number, line.strip()))
     return found
 
 

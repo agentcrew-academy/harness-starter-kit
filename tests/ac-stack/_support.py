@@ -99,7 +99,7 @@ class SpecTestCase(unittest.TestCase):
         if env:
             full_env.update(env)
         proc = subprocess.run([sys.executable, str(target), *[str(a) for a in args]],
-                              input=stdin, capture_output=True, text=True, env=full_env,
+                              input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", env=full_env,
                               cwd=str(cwd) if cwd else None, timeout=120)
         return Result(proc)
 

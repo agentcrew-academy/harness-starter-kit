@@ -29,6 +29,12 @@ import re
 import sys
 from pathlib import Path
 
+# Windows pipes default to the ANSI code page (cp1252, cp950...), which cannot print every
+# character in Chinese text; Claude Code reads UTF-8. Speak UTF-8 on every platform.
+for _stream in (sys.stdin, sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 MARKER = Path("_system") / "ac-stack.json"
 REVIEWS = Path("_system") / "taste" / "reviews"
 RULES_MD = Path("_system") / "rules.md"

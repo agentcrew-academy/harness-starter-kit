@@ -270,7 +270,9 @@ claude plugin update ac-stack@agentcrew-harness
 | Z2 安裝、更新、互換 | `test_plugin_zip.py`（真的 `claude plugin` 指令，拋棄式設定資料夾） | 5 |
 | 端到端 | `e2e/chain.py` 的 `from_zip`：解壓→一行安裝→設定→審閱→關掉→移除→刪掉解壓的資料夾→知識庫與指標還能用 | 1 條路 |
 
-沒驗到的：真正的 git 來源（測試用 repo 的本機資料夾當替身）；Windows 舊版 PowerShell 不支援 `&&`，一行指令要拆成兩行打，沒有實機試過。
+沒驗到的：真正的 git 來源（測試用 repo 的本機資料夾當替身）。
+
+Windows 實機（2026-12-10，GitHub Actions `windows-latest`，Python 3.12，系統編碼 cp1252）：PowerShell 7 一行指令照打就裝好兩個外掛；PowerShell 5.1 照預期在 `&&` 報錯，拆開一段一段打就裝好。另外兩件事：在「命令提示字元」裡，帶引號的路徑會連引號一起傳給 `claude`（npm 裝的 `claude.cmd`），被當成無效來源，所以 INSTALL.md 的 `./ac-stack` 不加引號；外掛的腳本一律用 UTF-8 輸出，否則 Windows 管線預設的系統編碼印不出中文，會直接當掉。
 
 ## 10. 測試（四層）
 
