@@ -82,7 +82,7 @@ def strip_section(text, heading):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, default=int(os.environ.get("ACSTACK_EVAL_RUNS", "3")))
-    ap.add_argument("--model", default=os.environ.get("ACSTACK_EVAL_MODEL"))
+    ap.add_argument("--model", default=os.environ.get("ACSTACK_EVAL_MODEL", "haiku"))  # cheap model by default; override with --model or ACSTACK_EVAL_MODEL
     ap.add_argument("--only", choices=["trigger", "behavior", "ablation"])
     a = ap.parse_args()
 
