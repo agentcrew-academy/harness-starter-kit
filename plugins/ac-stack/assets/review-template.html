@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>審閱頁</title>
+<style>
+:root{
+  --ink:#151312; --vermilion:#C8371E; --vermilion-deep:#A32D18;
+  --paper:#FFFFFF; --wash:#F6F5F2; --hairline:#DDD9D3; --stone:#6E675F; --dark:#171310;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;
+  font-size:17px; line-height:1.7;
+  padding:0 16px env(safe-area-inset-bottom,0px);
+}
+.wrap{max-width:960px;margin:0 auto;padding-block:48px 120px}
+header{border-bottom:2px solid var(--ink);padding-bottom:20px;margin-bottom:8px}
+h1{font-family:"Noto Serif TC","Songti TC",serif;font-weight:700;font-size:2.1rem;line-height:1.25;margin:0 0 8px}
+.meta{font-family:var(--mono);font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--stone);margin:0}
+.intro{color:var(--stone);margin:20px 0 0}
+
+.toolbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);
+  border-bottom:1px solid var(--hairline);padding:12px 0;margin-bottom:24px;
+  display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.counter{font-family:var(--mono);font-size:.82rem;color:var(--stone)}
+.counter b{color:var(--vermilion);font-variant-numeric:tabular-nums}
+
+.item{border-top:1px solid var(--hairline);padding:22px 0}
+.item:last-of-type{border-bottom:1px solid var(--hairline)}
+.item.decided{background:var(--wash);border-left:3px solid var(--vermilion);padding-left:14px}
+.num{font-family:var(--mono);font-size:.82rem;color:var(--vermilion);letter-spacing:.08em}
+.title{font-weight:700;margin:4px 0 6px;font-size:1.05rem}
+.why{color:var(--stone);margin:0 0 14px}
+.links{margin:-6px 0 14px;padding:0;list-style:none;font-size:.9rem}
+.links a{color:var(--vermilion);word-break:break-all}
+.rec{font-family:var(--mono);font-size:.8rem;letter-spacing:.04em;color:var(--stone);margin:-8px 0 12px}
+.judge{color:var(--vermilion-deep);font-family:inherit;font-size:.9rem;margin:-6px 0 12px;padding:6px 10px;background:var(--wash);border-left:2px solid var(--vermilion)}
+.because{margin:-6px 0 14px;padding:8px 12px;font-size:.95rem;color:var(--ink);border-left:2px solid var(--hairline)}
+.because b{font-weight:700;margin-right:4px}
+.because .src{display:block;margin-top:4px;font-size:.8rem;color:var(--stone)}
+.why code{font-family:var(--mono);font-size:.9em;background:var(--wash);padding:1px 4px}
+
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+button{font-family:inherit;font-size:.92rem;border-radius:0;cursor:pointer;
+  padding:7px 16px;border:1px solid var(--ink);background:transparent;color:var(--ink);
+  transition:background-color .15s,color .15s,border-color .15s}
+button:hover{background:var(--wash)}
+button[aria-pressed="true"]{background:var(--vermilion);border-color:var(--vermilion);color:#fff}
+button[aria-pressed="true"]:hover{background:var(--vermilion-deep);border-color:var(--vermilion-deep)}
+.btn-primary{background:var(--vermilion);border-color:var(--vermilion);color:#fff}
+.btn-primary:hover{background:var(--vermilion-deep);border-color:var(--vermilion-deep)}
+
+textarea{width:100%;font-family:inherit;font-size:.95rem;line-height:1.6;color:var(--ink);
+  background:var(--paper);border:1px solid var(--hairline);border-radius:0;padding:9px 11px;resize:vertical;min-height:44px}
+textarea:focus{outline:1px solid var(--vermilion);border-color:var(--vermilion)}
+
+.footer-bar{border-top:2px solid var(--ink);margin-top:40px;padding-top:24px}
+.output{width:100%;min-height:180px;font-family:var(--mono);font-size:.85rem;background:var(--wash);margin-top:14px}
+.hint{font-family:var(--mono);font-size:.78rem;color:var(--stone);margin:10px 0 0}
+.signoff{margin-top:56px;display:flex;justify-content:flex-end}
+.signoff i{display:block;width:44px;height:44px;background:var(--vermilion)}
+@media (max-width:520px){ body{font-size:16px} h1{font-size:1.6rem} .wrap{padding-block:32px 90px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1 id="h-title"></h1>
+  <p class="meta" id="h-sub"></p>
+</header>
+<p class="intro" id="h-intro"></p>
+<p class="hint" id="storage-warn" hidden>這個瀏覽器不讓頁面記住填寫內容：關掉頁面前記得先按「複製全部裁決」。</p>
+
+<div class="toolbar">
+  <span class="counter">已裁決 <b id="done">0</b> / <span id="total">0</span></span>
+  <span>
+    <button type="button" id="accept-rest">其餘全部照建議</button>
+    <button type="button" id="copy" class="btn-primary">複製全部裁決</button>
+    <button type="button" id="reset">清空</button>
+  </span>
+</div>
+
+<main id="list"></main>
+
+<div class="footer-bar">
+  <button type="button" id="build">產生文字回應</button>
+  <p class="hint">選完按「複製全部裁決」，貼回給 Claude。複製鈕沒反應時，從下面的框手動全選複製。</p>
+  <textarea class="output" id="out" readonly placeholder="按「複製全部裁決」或「產生文字回應」後，內容會出現在這裡"></textarea>
+</div>
+
+<div class="signoff"><i></i></div>
+</div>
+
+<script id="review-data" type="application/json">__REVIEW_DATA__</script>
+<script>
+// ── 資料由 scripts/make_review.py 寫進上面的 JSON 區塊，這裡不要手改 ──
+const DATA = JSON.parse(document.getElementById("review-data").textContent);
+const OPTIONS = ["採納", "採納但有例外", "不採納"];
+const ITEMS = Array.isArray(DATA.items) ? DATA.items : [];
+const STORAGE_KEY = "review:" + DATA.review_id;
+document.title = DATA.title || "審閱頁";
+document.getElementById("h-title").textContent = DATA.title || "";
+document.getElementById("h-sub").textContent = (DATA.subtitle || "") + "　編號 " + DATA.review_id;
+document.getElementById("h-intro").textContent = DATA.intro || "";
+
+const state = load();
+const listEl = document.getElementById("list");
+document.getElementById("total").textContent = ITEMS.length;
+
+function load(){
+  try {
+    const v = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
+  } catch (e) { warnStorage(); return {}; }
+}
+function save(){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { warnStorage(); }
+}
+function warnStorage(){ const w = document.getElementById("storage-warn"); if (w) w.hidden = false; }
+const buttonsById = {};
+
+ITEMS.forEach(function(item, i){
+  let rec = state[item.id];
+  if (!rec || typeof rec !== "object") rec = state[item.id] = { choice: "", note: "" };
+  const sec = document.createElement("section");
+  sec.className = "item";
+  sec.dataset.id = item.id;
+
+  const num = document.createElement("div");
+  num.className = "num";
+  num.textContent = String(i + 1).padStart(2, "0");
+
+  const h = document.createElement("div");
+  h.className = "title";
+  h.textContent = item.title;
+
+  const why = document.createElement("p");
+  why.className = "why";
+  why.textContent = item.why;
+
+  // optional links: [{label, href}]; only file:/http:/https: hrefs are rendered
+  const linksEl = document.createElement("ul");
+  linksEl.className = "links";
+  (Array.isArray(item.links) ? item.links : []).forEach(function(l){
+    if (!l || typeof l.href !== "string" || !/^(file|https?):/i.test(l.href)) return;
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = l.href; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = l.label || l.href;
+    li.appendChild(a); linksEl.appendChild(li);
+  });
+
+  // 為什麼要問你：item.because 是用「你」寫的白話一句；item.card 的原句只供產頁時比對，不顯示
+  const becauseEl = document.createElement("div");
+  becauseEl.className = "because";
+  if (item.because) {
+    const b = document.createElement("b");
+    b.textContent = "為什麼要問你：";
+    const src = document.createElement("span");
+    src.className = "src";
+    src.textContent = "AI 從你的對話紀錄認識到的";
+    becauseEl.append(b, document.createTextNode(item.because), src);
+  }
+
+  const recEl = document.createElement("p");
+  recEl.className = "rec";
+  recEl.textContent = item.rec ? "建議：" + item.rec + "（不標記即照建議）" : "";
+
+  // 票擬：item.judge = {verdict: "precedent"|"new", decision, source}
+  const judgeEl = document.createElement("p");
+  judgeEl.className = "rec judge";
+  const j = item.judge || {};
+  if (j.verdict === "precedent") judgeEl.textContent = "票擬：依 " + (j.source || "") + "，" + (j.decision || "");
+  else if (j.verdict === "new") judgeEl.textContent = "票擬：沒有先例，這是新問題";
+
+  const acts = document.createElement("div");
+  acts.className = "actions";
+  buttonsById[item.id] = { acts: acts, sec: sec };
+  OPTIONS.forEach(function(opt){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = opt;
+    b.setAttribute("aria-pressed", rec.choice === opt ? "true" : "false");
+    b.addEventListener("click", function(){
+      rec.choice = (rec.choice === opt) ? "" : opt;
+      acts.querySelectorAll("button").forEach(function(x){
+        x.setAttribute("aria-pressed", x.textContent === rec.choice ? "true" : "false");
+      });
+      sec.classList.toggle("decided", !!rec.choice);
+      save(); refreshCount();
+    });
+    acts.appendChild(b);
+  });
+
+  const ta = document.createElement("textarea");
+  ta.placeholder = "意見（選填）：要改成什麼、為什麼不採納。選「採納但有例外」時必填，寫明哪一處不同意";
+  ta.value = rec.note;
+  ta.addEventListener("input", function(){ rec.note = ta.value; save(); });
+
+  sec.classList.toggle("decided", !!rec.choice);
+  sec.append(num, h, why);
+  if (linksEl.children.length) sec.append(linksEl);
+  if (item.because) sec.append(becauseEl);
+  sec.append(recEl);
+  if (judgeEl.textContent) sec.append(judgeEl);
+  sec.append(acts, ta);
+  listEl.appendChild(sec);
+});
+
+function refreshCount(){
+  const n = ITEMS.filter(function(it){ return state[it.id] && state[it.id].choice; }).length;
+  document.getElementById("done").textContent = n;
+}
+refreshCount();
+
+function missingNotes(){
+  return ITEMS.filter(function(it){
+    const r = state[it.id] || {};
+    return r.choice === "採納但有例外" && !(r.note || "").trim();
+  });
+}
+function buildText(){
+  const listed = [], agreed = [], untouched = [], noteOnly = [];
+  ITEMS.forEach(function(it, i){
+    const r = state[it.id] || {};
+    const n = String(i + 1).padStart(2, "0");
+    const note = (r.note || "").trim().replace(/\s*\n\s*/g, " ");
+    if (!r.choice && !note) { untouched.push(n); return; }
+    if (!r.choice) { noteOnly.push(n + " " + it.title + "｜" + note); return; }
+    if (r.choice === it.rec && !note) { agreed.push(n); return; }
+    listed.push(n + " " + it.title + " — " + r.choice + (note ? "｜" + note : ""));
+  });
+  const oneLine = function(s){ return String(s || "").replace(/\s*\n\s*/g, " "); };
+  let out = "審閱回覆｜" + oneLine(DATA.title) + "｜" + DATA.review_id + "\n\n";
+  out += listed.length ? listed.join("\n") : "（沒有跟建議不同的題目）";
+  if (agreed.length) out += "\n\n明確同意建議：" + agreed.join(" ");
+  if (noteOnly.length) out += "\n\n只寫了意見、沒選採不採納（請先問我）：\n" + noteOnly.join("\n");
+  if (untouched.length) out += "\n沒有逐題選、照建議：" + untouched.join(" ");
+  return out;
+}
+function guard(){
+  const miss = missingNotes();
+  if (!miss.length) return true;
+  const it = miss[0];
+  const sec = buttonsById[it.id].sec;
+  sec.scrollIntoView({ behavior: "smooth", block: "center" });
+  const ta = sec.querySelector("textarea"); if (ta) ta.focus();
+  document.getElementById("out").value = "還有 " + miss.length + " 題選了「採納但有例外」但沒寫例外是什麼，請先補上。";
+  return false;
+}
+
+document.getElementById("accept-rest").addEventListener("click", function(){
+  ITEMS.forEach(function(it){
+    const rec = state[it.id] || (state[it.id] = { choice: "", note: "" });
+    if (!rec.choice && it.rec) rec.choice = it.rec;
+    const b = buttonsById[it.id];
+    b.acts.querySelectorAll("button").forEach(function(x){
+      x.setAttribute("aria-pressed", x.textContent === rec.choice ? "true" : "false");
+    });
+    b.sec.classList.toggle("decided", !!rec.choice);
+  });
+  save(); refreshCount();
+});
+
+document.getElementById("build").addEventListener("click", function(){
+  if (!guard()) return;
+  document.getElementById("out").value = buildText();
+});
+
+document.getElementById("copy").addEventListener("click", function(){
+  if (!guard()) return;
+  const text = buildText();
+  const out = document.getElementById("out");
+  out.value = text;
+  const done = function(ok){
+    const b = document.getElementById("copy");
+    b.textContent = ok ? "已複製 ✓" : "請從下框手動複製";
+    if (!ok) { out.scrollIntoView({ behavior: "smooth", block: "center" }); out.focus(); out.select(); }
+    setTimeout(function(){ b.textContent = "複製全部裁決"; }, 2500);
+  };
+  // file:// 不是 secure context，navigator.clipboard 會靜默失敗，一定要留 fallback
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ legacy(); });
+  } else {
+    legacy();
+  }
+  function legacy(){
+    out.removeAttribute("readonly");
+    out.focus(); out.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    out.setAttribute("readonly", "readonly");
+    done(ok);
+  }
+});
+
+document.getElementById("reset").addEventListener("click", function(){
+  if (!confirm("清空所有已填裁決與意見？")) return;
+  ITEMS.forEach(function(it){
+    // mutate in place: button and textarea handlers hold a reference to this object
+    const rec = state[it.id] || (state[it.id] = { choice: "", note: "" });
+    rec.choice = ""; rec.note = "";
+    const b = buttonsById[it.id];
+    b.acts.querySelectorAll("button").forEach(function(x){ x.setAttribute("aria-pressed", "false"); });
+    b.sec.classList.remove("decided");
+    const ta = b.sec.querySelector("textarea"); if (ta) ta.value = "";
+  });
+  save(); refreshCount();
+});
+</script>
+</body>
+</html>
