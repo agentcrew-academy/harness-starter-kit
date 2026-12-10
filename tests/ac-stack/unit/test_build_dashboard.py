@@ -44,7 +44,7 @@ class BuildDashboard(SpecTestCase):
         self.ok(self.build(kb))
         self.assertIn("逾期 3 天", self.html(kb))
         self.ok(self.run_script("build_dashboard.py", kb, "--today", "2026-12-10"))
-        self.assertNotIn("逾期", self.html(kb))
+        self.assertNotRegex(self.html(kb), r"逾期 \d+ 天")  # a fixed heading may say the word; no item may be marked late
 
     def test_writes_only_its_own_page(self):
         kb = self.kb()
