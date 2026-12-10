@@ -121,7 +121,7 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | M1 | `migrate_legacy.py` | `detect\|migrate --home H [--kb K]` | 知識庫 `_system/taste/` | 來源不動；不搬 `_work/`；目的地有同名不同內容就整批不搬（5）；沒有舊資料（3）；輸出要使用者自己執行的移除指示 `remove_yourself` |
 | S1 | `my_messages.py` | 沿用 11/28 版 | 不寫 | 只留使用者親手打的字，程式產生的內容全部丟掉 |
 | S2 | `card_status.py` | `--kb K --today D` | 不寫 | JSON：`exists`、`due`、`next_review` |
-| R1 | `make_review.py` | `ITEMS.json --kb K`；`--from-rules RULES.json --kb K` | 知識庫 `_system/taste/reviews/<review_id>.html` | 最後一行印出頁面路徑；超過七題拒絕（規則頁除外）；頁面離線可開、內文不能破壞頁面、腳本是合法 JavaScript；有系統卡時每題要有 `because` 與逐字的 `card.quote` |
+| R1 | `make_review.py` | `ITEMS.json --kb K`；`--from-rules RULES.json --kb K` | 知識庫 `_system/taste/reviews/<review_id>.html` | 最後一行印出頁面路徑；超過七題拒絕；規則頁不受七題與引用系統卡的限制，並把規則清單嵌在頁面裡給 `apply_rules.py` 讀；頁面離線可開、內文不能破壞頁面、腳本是合法 JavaScript；有系統卡時每題要有 `because` 與逐字的 `card.quote` |
 | R2 | `apply_rules.py` | `--kb K --reply REPLY.txt` | 知識庫 `_system/rules.md`、`_system/rules-state.json` | 回覆格式沿用 11/28 審閱頁；只管 `<!-- ac-stack:rules:start -->` 到 `end` 之間；使用者選過的不被後來的預設蓋掉；只寫意見沒選的題目放進輸出的 `ask`，不代猜；別頁的回覆拒絕（2） |
 | R3 | `rules/default-rules.json` | （資料） | | `version` 形如 `2026.12`；8 到 15 條；每條有 `id`、`title`、`text`、`why`、`rec`、`tier: "free"`；不含任何私人資訊 |
 | B1 | `build_dashboard.py` | `<kb> --today D` | 知識庫 `dashboard/index.html` | stdout 一行 `masters= open= review= stray= unread=`；知識庫內 `_system/bin/` 的副本要能不靠外掛單獨跑 |
