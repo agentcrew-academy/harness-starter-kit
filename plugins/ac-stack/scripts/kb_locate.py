@@ -6,7 +6,7 @@ Usage:
   python3 kb_locate.py get   --data-dir D [--cwd C]
   python3 kb_locate.py clear --data-dir D
 
---data-dir defaults to $CLAUDE_PLUGIN_DATA. The data area holds exactly one file,
+--data-dir defaults to $CLAUDE_PLUGIN_DATA (get works without either: it then only looks upwards). The data area holds exactly one file,
 `kb-location`, with one absolute path and a newline. Nothing else is stored there.
 
 get: prints the knowledge base path.
@@ -62,10 +62,10 @@ def cmd_set(args):
 
 
 def cmd_get(args):
-    d = data_dir(args.data_dir)
-    pointer = d / POINTER
+    value = args.data_dir or os.environ.get("CLAUDE_PLUGIN_DATA")
+    pointer = Path(value).expanduser() / POINTER if value else None
     cwd = args.cwd or os.getcwd()
-    if pointer.is_file():
+    if pointer is not None and pointer.is_file():
         lines = pointer.read_text(encoding="utf-8").splitlines()
         saved = lines[0].strip() if lines else ""
         if saved and is_kb(saved):
