@@ -78,6 +78,7 @@ docs/plans/                         這份規格與實作計畫
 | 8 CLAUDE.md 指標 | `claude_md_pointer.py preview` 先給看，同意才 `add` | 使用者的 CLAUDE.md 一行 | **要** |
 | 8b 讀取許可 | `kb_access.py preview` 先給看，同意才 `add`：知識庫資料夾加進使用者層級設定的 `permissions.additionalDirectories`，之後不論在哪個資料夾開 Claude（終端機或桌面版）讀知識庫都不再跳權限詢問 | 使用者 `~/.claude/settings.json` 一項 | **要**（另外問一次） |
 | 9 預設規則審閱 | `make_review.py --from-rules` 開審閱頁；使用者貼回裁決，`apply_rules.py` 寫入 | 知識庫 `_system/rules.md` | 逐條決定 |
+| 10 接付費版 | 也裝了 ac-stack-pro 時，講完收尾直接接 `ac-stack-pro:setup`；九步早就做過（剛加裝付費版）就跳過前面直接接。使用者只說一句「帶我開始用 ac-stack」，對他講話不分免費、付費（Dustin 2026-12-12） | 見付費版規格 §4 | 照付費版各步 |
 
 ### 3.2 送審（`/ac-stack:review`）
 
