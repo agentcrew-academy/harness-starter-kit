@@ -65,6 +65,45 @@ Codex users: use this option. The plugin commands above are Claude Code's.
 
 ---
 
+## ac-stack
+
+`ac-stack` is AgentCrew's Claude Code plugin. Install it once; turn it off with one line. It currently supports Claude Code only. The other plugins in this README (`claim-guard` and the rest) still install the same way; `ac-stack` is an extra one you can add alongside them.
+
+### Install
+
+Type these into Claude Code, one at a time:
+
+```
+/plugin marketplace add agentcrew-academy/harness-starter-kit
+/plugin install ac-stack@agentcrew-harness
+```
+
+After installing, fully quit and restart Claude Code, or the new pieces won't take effect.
+
+### First step after installing
+
+Open a chat and tell Claude "help me set up ac-stack" to run the onboarding `setup`:
+
+- AI interviews you first. If you agree, it reads your chat history and writes your system card (so AI knows who you are from the first message).
+- It creates a knowledge base folder, or uses one you already have.
+- It adds one line to your `CLAUDE.md` pointing to the system card (it asks you first).
+- It goes through the default rules one by one so you decide which ones to keep.
+
+Your personal data stays in the knowledge base folder you chose. Updating, disabling, or removing the plugin won't break it.
+
+### Six skills included
+
+Just describe what you need and Claude will invoke them:
+
+- `setup`: First-time onboarding setup.
+- `card`: Use when your system card is due for review or you want to update it from recent chats. It only reads new history since the last update and edits the card only if you agree.
+- `review`: Review page. AI handles what it can first, then puts only the trade-offs that need your call (at most seven items) into a clickable page.
+- `kb`: Knowledge base. Creates a master file for each project (current status, to-dos, progress log) and pulls scattered to-dos back into it.
+- `dashboard`: Dashboard. Builds a single web page from your project master files showing today, overdue, this week, and items waiting on replies.
+- `lessons`: Mistake log. When you correct AI, it fixes the issue first and logs it. If the same mistake shows up on two different days, it asks whether to turn it into a rule.
+
+---
+
 ## A few terms, explained
 
 **hook**: a guard standing at the door. You can set a rule like "before the AI touches a file, the guard checks first," and if the guard says no, it's really no. Not a reminder, a block.

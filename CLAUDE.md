@@ -30,6 +30,20 @@ If the person is clearly an engineer, switch to a normal technical conversation 
 | hook `write-manifest` | Silently records which files this session edited; never blocks | `jq` |
 | hook `no-emoji-guard` | Blocks file writes that contain emoji | `python3` |
 | hook `lint-gate` | Runs a check command the user names before the AI may end its turn | `jq`, plus a check command |
+| plugin `ac-stack` | A separate, larger plugin: system card (so the AI knows the user), review page, knowledge base, dashboard, lessons book. Claude Code only | `python3` |
+
+## If they asked for ac-stack
+
+If the user named `ac-stack` (or pasted this URL and asked for "ac-stack"), skip the questions below and install just that:
+
+```bash
+claude plugin marketplace add agentcrew-academy/harness-starter-kit
+claude plugin install ac-stack@agentcrew-harness
+```
+
+Then tell them to quit Claude Code completely and reopen it, and in the new session say 「帶我設定 ac-stack」 (or "set up ac-stack"). Its own `setup` skill takes over from there: interview, system card, knowledge base folder, one line in `CLAUDE.md`. Don't do that setup yourself.
+
+If they also have the paid version (`ac-stack-pro`, private repo `agentcrew-academy/harness-asset-pack`), follow that repo's `CLAUDE.md`; both marketplaces must be added or the paid plugin won't load.
 
 ## Ask these before you install anything
 
