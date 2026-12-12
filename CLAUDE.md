@@ -41,7 +41,7 @@ claude plugin marketplace add agentcrew-academy/harness-starter-kit
 claude plugin install ac-stack@agentcrew-harness
 ```
 
-Then tell them to quit Claude Code completely and reopen it, and in the new session say 「我剛裝好 ac-stack，帶我開始用」 (or "I just installed ac-stack, help me get started"; typing `/ac-stack:setup` also works). Its own `setup` skill takes over from there: interview, system card, knowledge base folder, one line in `CLAUDE.md`. Don't do that setup yourself.
+Then tell them to quit Claude Code completely and reopen it, and in the new session say 「帶我開始用 ac-stack」 (or "help me get started with ac-stack"; typing `/ac-stack:setup` also works). Its own `setup` skill takes over from there: interview, system card, knowledge base folder, one line in `CLAUDE.md`. Don't do that setup yourself.
 
 If they also have the paid version (`ac-stack-pro`, private repo `agentcrew-academy/harness-asset-pack`), follow that repo's `CLAUDE.md`; both marketplaces must be added or the paid plugin won't load.
 

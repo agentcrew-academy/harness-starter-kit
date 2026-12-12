@@ -1,6 +1,6 @@
 ---
 name: setup
-description: "ac-stack 第一次開箱設定：讀紀錄加訪談寫系統卡、建或沿用知識庫、CLAUDE.md 加一行指標、逐條決定預設規則。Use when 剛裝好 ac-stack, 開箱設定, 第一次用, 帶我設定, 讓 AI 認識我, 建立系統卡. 已有系統卡要更新用 card；升級付費功能用 ac-stack-pro 的 setup。"
+description: "ac-stack 第一次開箱設定：讀紀錄加訪談寫系統卡、建或沿用知識庫、CLAUDE.md 加一行指標、逐條決定預設規則。Use when 帶我開始用 ac-stack, 剛裝好 ac-stack, 開箱設定, 第一次用, 帶我設定, 讓 AI 認識我, 建立系統卡. 也裝了 ac-stack-pro 的人同樣從這裡進，做完會接過去。已有系統卡要更新用 card。"
 ---
 
 # ac-stack 開箱設定
@@ -56,6 +56,8 @@ description: "ac-stack 第一次開箱設定：讀紀錄加訪談寫系統卡、
 每一步做完用一兩句話說剛剛做了什麼，需要他決定的地方停下來等他回答。第 3、4、6、8 步會寫檔，一定等他明確選了才做。
 
 他中途離開：下次叫出設定時先跑 `kb_locate.py get --data-dir "${CLAUDE_PLUGIN_DATA}"`，有知識庫就看 `_system/taste/system-card.md`、`_system/rules.md` 在不在，從缺的那一步接著做。
+
+他也裝了 ac-stack-pro（叫得出 `ac-stack-pro:setup`）：九步做完、講完收尾後，直接接著做 `ac-stack-pro:setup`，不要叫他另外說一句話。九步之前都做過了（之前設定好、這次剛加裝 ac-stack-pro），就跳過前面，直接接過去。跟他說話時不分免費版、付費版，一律叫 ac-stack。
 
 ## 先掃描現有環境
 

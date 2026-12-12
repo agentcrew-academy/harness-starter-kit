@@ -82,7 +82,7 @@ After installing, fully quit and restart Claude Code, or the new pieces won't ta
 
 ### First step after installing
 
-Open a chat and tell Claude "I just installed ac-stack, help me get started" (or type `/ac-stack:setup`) to run the onboarding `setup`:
+Open a chat and tell Claude "help me get started with ac-stack" (or type `/ac-stack:setup`) to run the onboarding `setup`:
 
 - AI interviews you first. If you agree, it reads your chat history and writes your system card (so AI knows who you are from the first message).
 - It creates a knowledge base folder, or uses one you already have.
