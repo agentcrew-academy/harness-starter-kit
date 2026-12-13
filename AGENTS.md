@@ -7,7 +7,7 @@ This file only covers where Codex differs. Codex has no plugin marketplace for t
 
 ## hooks
 
-Every hook has a Codex build under `hooks/<name>/codex/`, with the same logic as the Claude Code build and the interface already adapted.
+Every hook has a Codex build under `hooks/<name>/codex/`, with the same function as the Claude Code build and the interface already adapted. The two builds are maintained separately, so small differences are possible; a change counts as done only when both sides are updated.
 
 1. Copy the scripts from `hooks/<name>/codex/` into `~/.codex/hooks/`, then `chmod +x`.
 2. Merge the blocks you need from `codex-hooks-example.json` into `~/.codex/hooks.json`. If an event name already exists, add to its `hooks` array.
@@ -26,7 +26,7 @@ The interface differences between the two platforms are in the table in `hooks/R
 
 ## skills
 
-The six folders under `skills/` are plain-text instructions and work in Codex as-is. Copy them into `~/.codex/skills/` (the `.agents/skills/` links in this repo point at the same folders).
+Each folder under `skills/` is plain-text instructions and works in Codex as-is. Copy them into `~/.agents/skills/`, which is where Codex reads skills (the `.agents/skills/` links in this repo point at the same folders).
 
 `checkpoint` mentions a "subagent"; use whatever Codex calls its equivalent.
 
