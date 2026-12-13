@@ -8,7 +8,7 @@ hooks/<tool-name>/
 └── codex/         for Codex
 ```
 
-**The logic is identical on both sides.** What gets blocked, what gets let through, how evidence gets counted — it's the same set of rules. The only difference is the handful of lines tied to each platform's interface.
+**The function is the same on both sides.** What gets blocked, what gets let through, how evidence gets counted — it's the same set of rules. The interface layer is maintained separately for each platform, so small differences can exist, and a change to one side counts as done only when the other side is updated too.
 
 Four of the five step in. `claim-guard`, `no-emoji-guard` and `lint-gate` can block a write or hold up the end of a turn; `block-outgoing-comms` pauses any tool that sends an email, message or post and asks the user first (on Codex, which has no "ask", it blocks the send and the user sends it themselves). The fifth, `write-manifest`, never blocks anything — it silently records which files this session's edit tools touched and, on the Claude Code side, the exact before/after content of each edit. Nothing reads that record on its own; it exists so a later step (a `/checkpoint`-style closure skill, or your own script) can answer "which files is *this* session responsible for" instead of guessing from what's currently dirty in the working tree. See `write-manifest/README.md` for what it's for and how to use the log.
 
@@ -45,6 +45,6 @@ The table above is the whole story. The core logic doesn't need to change — `c
 
 ## One known asymmetry: `write-manifest` isn't 1:1 across platforms
 
-Every other hook here has identical logic on both sides. `write-manifest` doesn't, and it's worth knowing why before you rely on it.
+Every other hook here has the same function on both sides. `write-manifest` doesn't, and it's worth knowing why before you rely on it.
 
 On Claude Code, `Edit`/`MultiEdit` payloads hand you a clean `old_string`/`new_string` pair, so the hook can log the exact edit and a companion script (`stage-own-edits.sh`, shipped with the `checkpoint` skill) can replay just this session's edits on top of `HEAD` — useful when another session touched the same file. On Codex, `apply_patch` hands you a unified-diff-shaped patch instead, which needs more parsing to split "this session's hunks" back out. The Codex build here only tracks *which paths* were touched, not the edit content, so there's no Codex equivalent of `stage-own-edits.sh` yet. If a file is dirty from another session on the Codex side, the safe move is still to hold it for a human, not to stage it.
