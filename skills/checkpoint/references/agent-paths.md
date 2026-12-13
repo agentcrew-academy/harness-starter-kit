@@ -63,6 +63,6 @@ This is still an effective sync — memory is a nice-to-have; docs are the basel
 
 If a project is used by both Claude Code users and Codex users, the recommended approach is:
 
-- **Keep both `CLAUDE.md` and `AGENTS.md` in the project root**, either symlinked to each other or maintained in parallel
+- **Keep both `CLAUDE.md` and `AGENTS.md` in the project root**, linked to each other (symlink, or one imports the other) so there is a single source, not two parallel copies
 - Or one file as the primary content, with the other reduced to a one-line "See CLAUDE.md" pointer
 - docs/ and README are platform-neutral and don't need to be duplicated
