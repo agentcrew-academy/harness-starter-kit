@@ -17,6 +17,7 @@ import html
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.parse
 
@@ -471,6 +472,12 @@ if __name__ == "__main__":
     parser.add_argument("kb", help="knowledge base folder")
     parser.add_argument("--today", help="YYYY-MM-DD; defaults to the real date")
     args = parser.parse_args()
+    # The owner's own builder (dashboard/build.py, e.g. one the workshop skill had him
+    # customise) wins over this stock copy, so scheduled rebuilds never wipe his sections.
+    own = os.path.realpath(os.path.join(os.path.expanduser(args.kb), "dashboard", "build.py"))
+    if os.path.isfile(own) and own != os.path.realpath(__file__):
+        sys.stdout.flush()
+        sys.exit(subprocess.call([sys.executable, own] + sys.argv[1:]))
     day = None
     if args.today:
         day = parse_date(args.today)

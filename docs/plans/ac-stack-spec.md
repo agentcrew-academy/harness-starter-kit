@@ -128,7 +128,7 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | R1 | `make_review.py` | `ITEMS.json --kb K`；`--from-rules RULES.json --kb K` | 知識庫 `_system/taste/reviews/<review_id>.html` | 最後一行印出頁面路徑；超過七題拒絕；規則頁不受七題與引用系統卡的限制，並把規則清單嵌在頁面裡給 `apply_rules.py` 讀；頁面離線可開、內文不能破壞頁面、腳本是合法 JavaScript；有系統卡時每題要有 `because` 與逐字的 `card.quote` |
 | R2 | `apply_rules.py` | `--kb K --reply REPLY.txt` | 知識庫 `_system/rules.md`、`_system/rules-state.json` | 回覆格式沿用 11/28 審閱頁；只管 `<!-- ac-stack:rules:start -->` 到 `end` 之間；使用者選過的不被後來的預設蓋掉；只寫意見沒選的題目放進輸出的 `ask`，不代猜；別頁的回覆拒絕（2） |
 | R3 | `rules/default-rules.json` | （資料） | | `version` 形如 `2026.12`；恰好 16 條；每條有 `id`、`title`、`text`、`why`、`rec`、`tier: "free"`；不含任何私人資訊 |
-| B1 | `build_dashboard.py` | `<kb> --today D` | 知識庫 `dashboard/index.html` | stdout 一行 `masters= open= review= stray= unread=`；知識庫內 `_system/bin/` 的副本要能不靠外掛單獨跑 |
+| B1 | `build_dashboard.py` | `<kb> --today D` | 知識庫 `dashboard/index.html` | stdout 一行 `masters= open= review= stray= unread=`；知識庫內 `_system/bin/` 的副本要能不靠外掛單獨跑；知識庫裡有他自己的 `dashboard/build.py`（例如工作坊 skill 帶他改過的產生器）時，原樣轉交給它跑、回傳它的結束碼，本支就是那份時不轉交（排程與早晨派工刷新儀表板都走這裡，不會蓋掉他加的區塊） |
 | L1–L4 | `lessons.py` | `init\|add\|seen\|list\|due\|decide --kb K` | 知識庫 `_system/taste/lessons.md`；`decide --accept` 另寫 `_system/rules.md` 標記區塊之後的「## 從錯題本來的規則」 | L1：`add` 給新編號（`L-0001` 起、刪掉也不重用），缺標題或「以後怎麼避免」拒絕（2）；L2：`seen` 記到第二個不同日子就變「等你決定」，同一天重複不算；L3：`decide --accept` 只在標記區塊之後追加一行規則，區塊內逐位元組不變，`--decline` 只改狀態；L4：只見過一天、超過 60 天的「觀察中」在下次 `add`／`seen` 時移除並列在 `dropped`；不是知識庫、編號不存在都拒絕（2） |
 | A1 | （外掛本身） | `claude plugin validate --strict` | | 六個 skill 都在；skill 指到的檔都存在；不寫死安裝路徑；版本不是 0.0.0 |
 | E1 | 情境測試 | `tests/ac-stack/evals/run_evals.py` | | 每個指令觸發對的 skill；無關請求不觸發；設定與審閱另有四個「拿掉一段說明」的對照組（第 10 節） |

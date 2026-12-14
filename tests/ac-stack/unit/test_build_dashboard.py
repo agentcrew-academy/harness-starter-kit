@@ -111,6 +111,28 @@ class BuildDashboard(SpecTestCase):
         c = counts(self.ok(self.build(kb)).out)
         self.assertEqual(c["masters"], 2)
 
+    def test_owner_builder_in_dashboard_folder_takes_over(self):
+        # A builder the owner customised (dashboard/build.py, e.g. from the workshop skill)
+        # must win over the stock one, or scheduled rebuilds would wipe his own sections.
+        kb = self.kb()
+        self.write(kb / "dashboard" / "build.py",
+                   "import sys, pathlib\n"
+                   "kb = pathlib.Path(sys.argv[1])\n"
+                   "(kb / 'dashboard' / 'index.html').write_text('OWNER ' + ' '.join(sys.argv[2:]), encoding='utf-8')\n"
+                   "print('masters=7 open=0 review=0 stray=0 unread=0')\n"
+                   "sys.exit(3)\n")
+        r = self.build(kb)
+        self.assertEqual(r.code, 3, repr(r))
+        self.assertEqual(counts(r.out)["masters"], 7)
+        self.assertEqual(self.html(kb), "OWNER --today " + TODAY)
+
+    def test_a_copy_of_the_stock_builder_in_dashboard_folder_runs_itself(self):
+        kb = self.kb()
+        own = kb / "dashboard" / "build.py"
+        self.write(own, self.script("build_dashboard.py").read_text(encoding="utf-8"))
+        c = counts(self.ok(self.run_script("build_dashboard.py", kb, "--today", TODAY, path=own)).out)
+        self.assertEqual(c["masters"], 2)
+
     def test_without_master_files_folder_it_fails_and_writes_no_page(self):
         empty = self.tmp()
         r = self.run_script("build_dashboard.py", empty, "--today", TODAY)
