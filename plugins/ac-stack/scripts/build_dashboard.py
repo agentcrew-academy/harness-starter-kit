@@ -474,10 +474,18 @@ if __name__ == "__main__":
     args = parser.parse_args()
     # The owner's own builder (dashboard/build.py, e.g. one the workshop skill had him
     # customise) wins over this stock copy, so scheduled rebuilds never wipe his sections.
-    own = os.path.realpath(os.path.join(os.path.expanduser(args.kb), "dashboard", "build.py"))
-    if os.path.isfile(own) and own != os.path.realpath(__file__):
+    # If his builder fails, say so on stderr and build the stock page, so the page never goes
+    # silently stale. The env flag stops a wrapper that calls this file from looping back.
+    own = os.path.join(os.path.expanduser(args.kb), "dashboard", "build.py")
+    if (os.path.isfile(own) and not os.environ.get("AC_STACK_DELEGATED")
+            and not os.path.samefile(own, __file__)):
         sys.stdout.flush()
-        sys.exit(subprocess.call([sys.executable, own] + sys.argv[1:]))
+        flags = ["-I"] if sys.flags.isolated else []
+        env = dict(os.environ, AC_STACK_DELEGATED="1")
+        code = subprocess.call([sys.executable] + flags + [own] + sys.argv[1:], env=env)
+        if code == 0:
+            sys.exit(0)
+        print("owner-builder-failed=%d (%s); building the stock page instead" % (code, own), file=sys.stderr)
     day = None
     if args.today:
         day = parse_date(args.today)

@@ -119,12 +119,27 @@ class BuildDashboard(SpecTestCase):
                    "import sys, pathlib\n"
                    "kb = pathlib.Path(sys.argv[1])\n"
                    "(kb / 'dashboard' / 'index.html').write_text('OWNER ' + ' '.join(sys.argv[2:]), encoding='utf-8')\n"
-                   "print('masters=7 open=0 review=0 stray=0 unread=0')\n"
-                   "sys.exit(3)\n")
-        r = self.build(kb)
-        self.assertEqual(r.code, 3, repr(r))
+                   "print('masters=7 open=0 review=0 stray=0 unread=0')\n")
+        r = self.ok(self.build(kb))
         self.assertEqual(counts(r.out)["masters"], 7)
         self.assertEqual(self.html(kb), "OWNER --today " + TODAY)
+
+    def test_a_broken_owner_builder_falls_back_to_the_stock_page_and_says_so(self):
+        kb = self.kb()
+        self.write(kb / "dashboard" / "build.py", "import sys\nsys.exit(2)\n")
+        r = self.ok(self.build(kb))
+        self.assertEqual(counts(r.out)["masters"], 2)
+        self.assertIn("owner-builder-failed=2", r.err)
+        self.assertIn("確認最終定價", self.html(kb))
+
+    def test_an_owner_wrapper_that_calls_the_stock_builder_does_not_loop(self):
+        kb = self.kb()
+        stock = self.script("build_dashboard.py")
+        self.write(kb / "dashboard" / "build.py",
+                   "import subprocess, sys\n"
+                   "sys.exit(subprocess.call([sys.executable, %r] + sys.argv[1:]))\n" % str(stock))
+        c = counts(self.ok(self.build(kb)).out)
+        self.assertEqual(c["masters"], 2)
 
     def test_a_copy_of_the_stock_builder_in_dashboard_folder_runs_itself(self):
         kb = self.kb()
