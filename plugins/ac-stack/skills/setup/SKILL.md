@@ -1,6 +1,6 @@
 ---
 name: setup
-description: "ac-stack 第一次開箱設定：讀紀錄加訪談寫系統卡、建或沿用知識庫、CLAUDE.md 加一行指標、逐條決定預設規則。Use when 帶我開始用 ac-stack, 剛裝好 ac-stack, 開箱設定, 第一次用, 帶我設定, 讓 AI 認識我, 建立系統卡. 也裝了 ac-stack-pro 的人同樣從這裡進，做完會接過去。已有系統卡要更新用 card。"
+description: "ac-stack 第一次開箱設定：讀紀錄加訪談寫系統卡、建或沿用知識庫、CLAUDE.md 加一行指標、逐條決定預設規則。Use when 帶我開始用 ac-stack, 剛裝好 ac-stack, 開箱設定, 第一次用, 帶我設定, 讓 AI 認識我, 建立系統卡. 也裝了 ac-stack-pro 的人同樣從這裡進，做完會接過去。也管外掛本身的更新：幫我更新 ac-stack, 更新外掛, 拉新版。已有系統卡要更新用 card。"
 ---
 
 # ac-stack 開箱設定
@@ -107,6 +107,22 @@ claude.ai 網頁、ChatGPT、Codex、Gemini 的紀錄怎麼拿，見 `python3 "$
 - 他沒有開讀取許可的話：以後每次重新打開 Claude，第一次讀他的知識庫時，畫面可能跳出一個英文框，問能不能讀那個資料夾的檔案。那是 Claude 在跟他確認，選第一個 Yes 就好，同一次打開期間不會再問。有開就不用講這一條。
 - 對話中間偶爾會閃過英文的執行紀錄（例如 `1 failed`），那是你在試指令；真的出問題，你會用中文跟他說。
 - 要交檔案給你時，把檔案從桌面或資料夾直接拖進這個視窗，就會變成檔案的位置，不用自己打路徑。
+
+## 他說「幫我更新 ac-stack」
+
+這是更新外掛本身，不重跑開箱設定，知識庫與系統卡都不動。依序跑（裝了 ac-stack-pro 的才跑後兩行）：
+
+```bash
+claude plugin marketplace update agentcrew-harness
+claude plugin update ac-stack@agentcrew-harness
+claude plugin marketplace update agentcrew-pro
+claude plugin update ac-stack-pro@agentcrew-pro
+```
+
+- 付費版那行說沒有權限：多半是 git 還沒用上他的 GitHub 登入，請他在終端機跑一次 `gh auth setup-git`（沒登入過先 `gh auth login`）再試。
+- 跑完告訴他：在對話框打 `/reload-plugins`，或把 Claude Code 整個關掉再重開，新版才會生效。
+- 生效後說「刷新儀表板」一次，知識庫裡給排程用的那份產生器也會跟著換成新版。
+- 裝了 ac-stack-pro 而且開了自動排程的：再照 ac-stack-pro 的 schedule「外掛更新後」跑一次同步，排程（含早晨派工）才會用新版程式。
 
 ## 不論哪一步都守的規矩
 

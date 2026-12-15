@@ -3,9 +3,13 @@
 
 Usage:  python3 build_dashboard.py <kb-folder> [--today YYYY-MM-DD]
 
-Reads   <kb>/projects/*.md            (one master file per project)
+Reads   <kb>/projects/*.md            (one master file per project; projects/ may be a link
+                                       to the owner's own folder of master files)
         <kb>/dashboard/config.json    (optional, the owner's layout choices)
 Writes  <kb>/dashboard/index.html     (nothing else is ever written)
+
+When nothing can be read (no master files, or none has the to-do section the config names),
+the page and the stdout line say so (`unreadable=1`) instead of showing an empty "0 to-dos".
 
 Standard library only. The page is a read-only view: every line on it is
 copied from a master file. To change content, edit the master file and run
@@ -32,10 +36,14 @@ DEFAULTS = {
     "todo_section": "待辦",
     "now_section": "一句話現況",
     "log_section": "進度日誌",
+    "status_section": "狀態",
+    "status_label": "狀態",
     "tags": {"due": "期限", "who": "誰", "wait": "等", "since": "起"},
     "ai_names": ["AI", "ai", "Claude", "Codex"],
     "week_days": 7,
-    "blocks": ["projects", "review", "today", "week", "waiting", "anytime"],
+    "focus_limit": 5,
+    "list_limit": 10,
+    "blocks": ["today", "review", "projects", "week", "waiting", "anytime"],
     "titles": {
         "review": "AI 做完，等你看",
         "today": "今天與逾期",
@@ -45,8 +53,10 @@ DEFAULTS = {
         "projects": "每件事現在到哪",
         "stray": "沒寫在主檔待辦段的待辦",
         "unread": "看不懂的行",
+        "no_todo_section": "找不到待辦段的主檔",
     },
-    "labels": {"me": "我", "ai": "AI 可以先做", "copy": "複製交辦指令", "copied": "已複製", "open": "打開成果"},
+    "labels": {"me": "我", "ai": "AI 可以先做", "copy": "複製交辦指令", "copied": "已複製", "open": "打開成果",
+               "more": "其餘 %d 條，點開看"},
     "hide_projects": [],
     "hide_status": ["結束"],
     "mask_names": False,
@@ -58,6 +68,9 @@ BULLET = re.compile(r"^\s*[-*]\s+(.*)$")
 DATE = r"(\d{4}-\d{1,2}-\d{1,2})"
 RESULT = "成果"
 SKIP_DIRS = {"sources", "_system", "dashboard", "outputs", ".git", "node_modules"}
+# Section names may be one name or a list, so masters written in the owner's own system
+# (for example "## 待辦事項" in some files and "## TODO" in others) still line up.
+SECTION_KEYS = ("todo_section", "now_section", "log_section", "status_section")
 
 
 def load_config(kb):
@@ -74,6 +87,16 @@ def load_config(kb):
             return cfg
         for key, value in user.items():
             default = DEFAULTS.get(key)
+            if key in SECTION_KEYS:
+                if isinstance(value, str) and value.strip():
+                    cfg[key] = value.strip()
+                elif (isinstance(value, list) and value
+                      and all(isinstance(v, str) and v.strip() for v in value)):
+                    cfg[key] = [v.strip() for v in value]
+                else:
+                    print("config-key-ignored=%s (expected a section name or a list of them)" % key,
+                          file=sys.stderr)
+                continue
             if default is None:
                 cfg[key] = value
             elif isinstance(default, dict):
@@ -99,6 +122,11 @@ def load_config(kb):
                 else:
                     print("config-key-ignored=%s (expected text)" % key, file=sys.stderr)
     return cfg
+
+
+def section_names(cfg, key):
+    value = cfg[key]
+    return [value] if isinstance(value, str) else list(value)
 
 
 def read_text(path):
@@ -150,8 +178,16 @@ def parse_master(path, cfg):
         "todos": [],
         "stray": [],
         "unread": [],
+        "has_todo_section": False,
     }
+    todo_names = section_names(cfg, "todo_section")
+    now_names = section_names(cfg, "now_section")
+    log_names = section_names(cfg, "log_section")
+    status_names = section_names(cfg, "status_section")
+    body_status = ""
     section = ""
+    seen_section = False
+    first_paragraph = None  # None: not started, True: inside it, False: over
     in_code = False
     logs = []
     for number, line in enumerate(lines[body_start:], start=body_start + 1):
@@ -162,11 +198,25 @@ def parse_master(path, cfg):
             continue
         if line.startswith("## "):
             section = line[3:].strip()
+            seen_section = True
+            if section in todo_names:
+                project["has_todo_section"] = True
             continue
         if line.startswith("# "):
             continue
+        if not seen_section:
+            if line.lstrip().startswith("#"):
+                # A deeper heading (### history) ends the first paragraph too.
+                first_paragraph = False
+                continue
+            if line.strip():
+                first_paragraph = True if first_paragraph is None else first_paragraph
+            elif first_paragraph:
+                first_paragraph = False
+        if not body_status and line.strip() and (seen_section or first_paragraph):
+            body_status = status_in_body(line, section, seen_section, status_names, cfg)
         check = CHECK.match(line)
-        if section == cfg["todo_section"]:
+        if section in todo_names:
             if check:
                 todo = make_todo(check, project, number, cfg)
                 project["todos"].append(todo)
@@ -176,14 +226,34 @@ def parse_master(path, cfg):
                 project["unread"].append((project["file"], number, line.strip()))
         elif check and check.group(1) == " ":
             project["stray"].append((project["file"], number, line.strip()))
-        if section == cfg["now_section"] and line.strip() and not project["now"]:
+        if section in now_names and line.strip() and not project["now"]:
             project["now"] = line.strip()
-        if section == cfg["log_section"]:
+        if section in log_names:
             bullet = BULLET.match(line)
             if bullet:
                 logs.append(bullet.group(1).strip())
     project["log"] = newest_log(logs)
+    if not project["status"] and body_status:
+        project["status"] = body_status
     return project
+
+
+def status_in_body(line, section, seen_section, status_names, cfg):
+    """A status written in the body, used only when the file has no `status:` at the top.
+
+    Two places count: the first line of a section named in `status_section` (default 狀態),
+    and a `狀態:進行中` line (label from `status_label`) in the text before the first section.
+    """
+    if seen_section and section not in status_names:
+        return ""
+    text = line.strip()
+    bullet = BULLET.match(text)
+    text = bullet.group(1).strip() if bullet else text
+    for label in (cfg["status_label"], "status", "Status"):
+        m = re.match(r"^\**" + re.escape(label) + r"\**\s*[:：]\s*([^，,。；;]+)", text)
+        if m and m.group(1).strip("* "):
+            return m.group(1).strip("* ")
+    return text.strip("*").strip() if seen_section else ""
 
 
 def newest_log(logs):
@@ -228,11 +298,18 @@ def make_todo(check, project, number, cfg):
 def scan_outside(kb):
     """Open checkboxes in notes outside projects/: the same todo living in two places."""
     found = []
+    # projects/ may be a link to a folder elsewhere in the kb; that folder is the masters, not notes.
+    masters_real = os.path.realpath(os.path.join(kb, "projects"))
     for root, dirs, files in os.walk(kb):
         rel = os.path.relpath(root, kb)
         top = rel.split(os.sep)[0]
+        real = os.path.realpath(root)
         if top == "projects" or top in SKIP_DIRS:
             dirs[:] = []
+            continue
+        if real == masters_real:
+            # The masters themselves are read as masters; notes in its subfolders are still notes.
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
             continue
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS and d != "projects" and not d.startswith(".")]
         for name in files:
@@ -297,10 +374,46 @@ def result_href(path):
     return "../" + urllib.parse.quote(path)
 
 
-def block(title, items, empty="目前沒有"):
-    inner = "".join(items) if items else '<li class="none">%s</li>' % esc(empty)
+def folded(items, limit, cfg):
+    """The first `limit` items, then the rest behind a click, so a long list does not bury the page."""
+    if not items:
+        return '<li class="none">目前沒有</li>'
+    if len(items) <= limit:
+        return "".join(items)
+    rest = len(items) - limit
+    return "".join(items[:limit]) + '<li class="more"><details><summary>%s</summary><ul>%s</ul></details></li>' % (
+        esc(cfg["labels"]["more"].replace("%d", str(rest))), "".join(items[limit:]))
+
+
+def block(title, items, cfg, limit=None):
+    limit = limit if limit is not None else int(cfg["list_limit"])
     return '<section><h2>%s <span class="n">%d</span></h2><ul>%s</ul></section>' % (
-        esc(title), len(items), inner)
+        esc(title), len(items), folded(items, limit, cfg))
+
+
+def focus_order(todos, today, ai_names):
+    """Today's list, most pressing for the owner first: his own work before AI work, due today
+    before overdue, and among overdue items the most recent first, so a backlog of long-overdue
+    items does not push today's work out of sight."""
+    def key(t):
+        late = (today - t["due"]).days
+        return (t["who"] in ai_names, late, t["file"], t["line"])
+    return sorted(todos, key=key)
+
+
+def unreadable_notice(projects, shown, cfg):
+    """Why the page has nothing to show, or "" when at least one shown master has a to-do section
+    (or every master is one the owner chose to hide)."""
+    names = "、".join("「## %s」" % n for n in section_names(cfg, "todo_section"))
+    fix = ("請檢查主檔裡的段落名稱，或在 dashboard/config.json 把 todo_section 改成你主檔裡用的名稱"
+           "（可以填好幾個）。")
+    if not projects:
+        return ("讀不到任何主檔：projects/ 資料夾裡沒有 .md 檔。如果你的主檔放在別的資料夾，"
+                "請把 projects/ 換成指向那個資料夾的轉接資料夾，或把主檔放進來。")
+    if shown and not any(p["has_todo_section"] for p in shown):
+        return ("讀不到待辦：%d 個主檔裡都找不到 %s 段落，所以這頁不代表你沒有待辦。%s"
+                % (len(shown), names, fix))
+    return ""
 
 
 def build(kb, today=None):
@@ -308,7 +421,8 @@ def build(kb, today=None):
     cfg = load_config(kb)
     folder = os.path.join(kb, "projects")
     if not os.path.isdir(folder):
-        sys.exit("no projects folder: " + folder)
+        sys.exit("no projects folder: %s\n讀不到主檔資料夾，沒有產生頁面。請確認知識庫路徑對不對；"
+                 "主檔放在別處的話，把 projects/ 做成指向那個資料夾的轉接資料夾。" % folder)
     today = today or datetime.date.today()
     projects = []
     for name in sorted(os.listdir(folder)):
@@ -328,6 +442,8 @@ def build(kb, today=None):
     anytime = [t for t in open_todos if not t["due"] and not t["wait"]]
     ai_names = set(cfg["ai_names"])
     titles = cfg["titles"]
+    due_today = focus_order(due_today, today, ai_names)
+    notice = unreadable_notice(projects, shown, cfg)
 
     def waiting_items():
         out = []
@@ -339,11 +455,11 @@ def build(kb, today=None):
     def anytime_html():
         mine = [todo_item(t, kb, cfg, today) for t in anytime if t["who"] not in ai_names]
         ai = [todo_item(t, kb, cfg, today) for t in anytime if t["who"] in ai_names]
+        limit = int(cfg["list_limit"])
         return ('<section><h2>%s <span class="n">%d</span></h2><div class="two">'
                 '<div><h3>%s</h3><ul>%s</ul></div><div><h3>%s</h3><ul>%s</ul></div></div></section>') % (
             esc(titles["anytime"]), len(anytime), esc(cfg["labels"]["me"]),
-            "".join(mine) or '<li class="none">目前沒有</li>', esc(cfg["labels"]["ai"]),
-            "".join(ai) or '<li class="none">目前沒有</li>')
+            folded(mine, limit, cfg), esc(cfg["labels"]["ai"]), folded(ai, limit, cfg))
 
     def projects_html():
         # One row per project, so the owner can scan everything he is running at once.
@@ -367,22 +483,37 @@ def build(kb, today=None):
             esc(titles["projects"]), len(rows), "".join(rows))
 
     makers = {
-        "review": lambda: block(titles["review"], [todo_item(t, kb, cfg, today) for t in review]),
-        "today": lambda: block(titles["today"], [todo_item(t, kb, cfg, today) for t in due_today]),
-        "week": lambda: block(titles["week"], [todo_item(t, kb, cfg, today) for t in due_week]),
-        "waiting": lambda: block(titles["waiting"], waiting_items()),
+        "review": lambda: block(titles["review"], [todo_item(t, kb, cfg, today) for t in review], cfg),
+        "today": lambda: block(titles["today"], [todo_item(t, kb, cfg, today) for t in due_today], cfg,
+                               int(cfg["focus_limit"])),
+        "week": lambda: block(titles["week"], [todo_item(t, kb, cfg, today) for t in due_week], cfg),
+        "waiting": lambda: block(titles["waiting"], waiting_items(), cfg),
         "anytime": anytime_html,
         "projects": projects_html,
-        "later": lambda: block(titles.get("later", "之後到期"), [todo_item(t, kb, cfg, today) for t in later]),
+        "later": lambda: block(titles.get("later", "之後到期"), [todo_item(t, kb, cfg, today) for t in later], cfg),
     }
-    parts = [makers[name]() for name in cfg["blocks"] if name in makers]
-    if later and "later" not in cfg["blocks"]:
+    parts = []
+    if notice:
+        parts.append('<section class="warn alert"><h2>讀不到東西，請先檢查</h2><p>%s</p></section>' % esc(notice))
+    # With nothing readable, empty to-do blocks would still read as "nothing to do": leave them out.
+    parts += [makers[name]() for name in cfg["blocks"]
+              if name in makers and (not notice or name == "projects")]
+    if later and "later" not in cfg["blocks"] and not notice:
         parts.append(makers["later"]())
 
     stray = [s for p in shown for s in p["stray"]]
     if cfg["scan_outside"]:
         stray += scan_outside(kb)
     unread = [u for p in shown for u in p["unread"]]
+    no_section = [] if notice else [(p["file"], 0, p["title"]) for p in shown
+                                     if not p["has_todo_section"] and p["status"] not in cfg["hide_status"]]
+    if no_section:
+        names = "、".join("「## %s」" % n for n in section_names(cfg, "todo_section"))
+        items = ['<li><span class="t">%s</span><span class="m">%s</span></li>' % (esc(title), esc(name))
+                 for name, _, title in no_section]
+        parts.append('<section class="warn"><h2>%s <span class="n">%d</span></h2><p class="m">這些主檔裡找不到 %s 段落，'
+                     '它們的待辦不會出現在上面。段落名稱不同的話，在 dashboard/config.json 的 todo_section 加上那個名稱。</p>'
+                     '<ul>%s</ul></section>' % (esc(titles["no_todo_section"]), len(no_section), esc(names), "".join(items)))
     for key, rows in (("stray", stray), ("unread", unread)):
         if rows:
             items = ['<li><span class="t">%s</span><span class="m">%s 第 %d 行</span></li>' % (
@@ -392,10 +523,16 @@ def build(kb, today=None):
 
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     counted = len(open_todos)
+    if notice:
+        summary = "讀了 %d 個主檔 · 讀不到待辦，見下方提醒" % len(shown)
+    else:
+        late = len([t for t in due_today if t["due"] < today])
+        summary = "讀了 %d 個主檔 · 未完成 %d 條%s · 等你看 %d 條" % (
+            len(shown), counted, "（逾期 %d 條）" % late if late else "", len(review))
     page = PAGE % {
         "title": esc(cfg["page_title"]),
         "stamp": stamp,
-        "summary": "讀了 %d 個主檔 · 未完成 %d 條 · 等你看 %d 條" % (len(shown), counted, len(review)),
+        "summary": summary,
         "body": "\n".join(parts),
         "copied": esc(cfg["labels"]["copied"]),
     }
@@ -404,8 +541,10 @@ def build(kb, today=None):
     out = os.path.join(out_dir, "index.html")
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(page)
-    print("masters=%d open=%d review=%d stray=%d unread=%d" % (
-        len(shown), counted, len(review), len(stray), len(unread)))
+    print("masters=%d open=%d review=%d stray=%d unread=%d unreadable=%d no_todo_section=%d" % (
+        len(shown), counted, len(review), len(stray), len(unread), 1 if notice else 0, len(no_section)))
+    if notice:
+        print("warning=" + notice)
     print("page=" + out)
 
 
@@ -425,6 +564,11 @@ main{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1
 section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;min-width:0}
 section:has(table),section:has(.two){grid-column:1/-1}
 section.warn{border-color:var(--hot)}
+section.alert{grid-column:1/-1}
+section.alert p{margin:0}
+li.more{display:block}
+summary{cursor:pointer;color:var(--soft);font-size:14px}
+details ul{margin-top:4px}
 h2{margin:0 0 8px;font-size:18px}
 h3{margin:0 0 4px;font-size:15px;color:var(--soft)}
 .n{color:var(--soft);font-weight:400;font-size:15px}

@@ -78,7 +78,9 @@ Type these into Claude Code, one at a time:
 /plugin install ac-stack@agentcrew-harness
 ```
 
-After installing, fully quit and restart Claude Code, or the new pieces won't take effect.
+After installing, type `/reload-plugins` in the chat box, or fully quit and restart Claude Code, or the new pieces won't take effect (`/clear` doesn't do it).
+
+If you also have the paid `ac-stack-pro`: it lives in a private repository, so even if you are already signed in to GitHub, run `gh auth setup-git` once in a terminal first (run `gh auth login` before it if you never signed in). Without it git won't use your sign-in and the download fails with "not found" or "no permission". Install steps are in the paid repo's README. Installing the free version first and the paid one right after needs no reload in between; run `/reload-plugins` or restart once after both are in.
 
 ### First step after installing
 
@@ -101,6 +103,30 @@ Just describe what you need and Claude will invoke them:
 - `kb`: Knowledge base. Creates a master file for each project (current status, to-dos, progress log) and pulls scattered to-dos back into it.
 - `dashboard`: Dashboard. Builds a single web page from your project master files showing today, overdue, this week, and items waiting on replies.
 - `lessons`: Mistake log. When you correct AI, it fixes the issue first and logs it. If the same mistake shows up on two different days, it asks whether to turn it into a rule.
+
+### Already have your own system?
+
+If you already keep your own project master files and want to keep their format:
+
+- **No onboarding needed**: tell Claude "I already have my own master files, I just want the dashboard." It only hooks up your folder (adding a single `_system/` folder; your files are not moved or changed) and skips the interview and system card. Say "help me get started with ac-stack" later if you want the card.
+- **One copy of your data**: if the master files live in another folder, don't copy them. Make a `projects` link folder (a shortcut) inside the knowledge base that points to your own folder; the dashboard then reads the originals. Ask Claude to make it.
+- **Your own section names**: in the knowledge base's `dashboard/config.json`, name the sections your files use, e.g. to-dos under "## TODO" → `{"todo_section": ["待辦", "TODO"]}` (several names are fine). If the names don't match, the dashboard says it can't read any to-dos instead of showing 0.
+- **Status in the body**: when a file has no `status:` at the top, the dashboard reads `狀態:進行中` in the first paragraph under the title, or the first line of a "## 狀態" section.
+- **Several AI windows**: any name after `誰:` that is listed in `ai_names` counts as AI work, e.g. `{"ai_names": ["AI", "Claude", "Codex", "Helper"]}` (it replaces the default list, so keep the ones you still want).
+- **Lots of to-dos**: "Today and overdue" shows only the first 5 (your own and due-today first); the rest open on a click. Change the number with `focus_limit`; other to-do lists use `list_limit` (default 10).
+
+The common settings are listed under "調版面" in `plugins/ac-stack/skills/dashboard/SKILL.md`.
+
+### Updating
+
+Tell Claude "update ac-stack for me" (「幫我更新 ac-stack」). It runs these two lines (plus two more for the paid version); you can also paste them in a terminal yourself:
+
+```
+claude plugin marketplace update agentcrew-harness
+claude plugin update ac-stack@agentcrew-harness
+```
+
+For the paid version add `claude plugin marketplace update agentcrew-pro` and `claude plugin update ac-stack-pro@agentcrew-pro`. Then `/reload-plugins` or restart, and say "refresh the dashboard" once so the copy the scheduled jobs use is updated too. Your knowledge base and system card are not touched.
 
 ---
 

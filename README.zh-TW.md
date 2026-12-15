@@ -78,7 +78,9 @@
 /plugin install ac-stack@agentcrew-harness
 ```
 
-裝完之後，把 Claude Code 整個關掉再重開，新裝的東西才會生效。
+裝完之後，在對話框打 `/reload-plugins`，或把 Claude Code 整個關掉再重開，新裝的東西才會生效（`/clear` 沒有用）。
+
+有付費版 `ac-stack-pro` 的人：付費版放在私有倉庫，就算你已經登入 GitHub，也要先在終端機跑一次 `gh auth setup-git`（沒登入過先跑 `gh auth login`），git 才會用你的登入去下載，否則會說找不到或沒有權限。安裝步驟見付費版 repo 的 README。先裝好免費版再裝付費版的話，中間不用重載或重開；兩個都裝完後再 `/reload-plugins` 或重開一次就好。
 
 ### 裝好後第一步
 
@@ -101,6 +103,30 @@
 - `kb`：知識庫。替手上的事各建一個專案主檔（現況、待辦、進度日誌），把散落各處的待辦收回主檔。
 - `dashboard`：儀表板。從專案主檔產生一頁網頁，一頁看完今天、逾期、這週、等回音的事。
 - `lessons`：錯題本。你糾正它時，它先改好再記下來；同一種錯在兩個不同的日子出現，就問你要不要寫成規則。
+
+### 已經有自己的系統、想沿用
+
+你已經有一套自己的專案主檔，不想換格式，可以直接接上：
+
+- **不必跑開箱設定**：跟 Claude 說「我已經有自己的主檔，只想要儀表板」。它只會把你的資料夾接上（只在裡面加一個 `_system/` 資料夾，你的檔案不搬不改），不做訪談和系統卡；之後想要系統卡再說「帶我開始用 ac-stack」。
+- **資料只留一份**：主檔放在別的資料夾時，不用複製過來。在知識庫裡建一個叫 `projects` 的轉接資料夾（捷徑）指到你原本的主檔資料夾，儀表板讀的就是原檔，改原檔就好。請 Claude 幫你建。
+- **段落名稱照你原本的**：在知識庫的 `dashboard/config.json` 寫你主檔用的段落名稱，例如待辦寫在「## TODO」底下就寫 `{"todo_section": ["待辦", "TODO"]}`，可以同時填好幾個。名稱對不上時，儀表板會明說「讀不到待辦，請檢查段落名稱」，不會顯示 0 條讓你以為沒事。
+- **狀態寫在內文也讀得到**：主檔開頭沒有 `status:` 時，會讀標題下第一段的 `狀態:進行中`，或「## 狀態」段的第一行。
+- **好幾個 AI 視窗**：`誰:` 後面寫的名字，只要列在 `ai_names` 就算交給 AI，例如 `{"ai_names": ["AI", "Claude", "Codex", "小助理"]}`（填了就取代預設，要留的也寫進去）。
+- **待辦很多時**：「今天與逾期」一打開只先列 5 條（你自己的、今天到期的排前面），其餘點「其餘 N 條」才展開；要改數量就設 `focus_limit`，其他待辦清單用 `list_limit`（預設 10）。
+
+常用設定見 `plugins/ac-stack/skills/dashboard/SKILL.md` 的「調版面」。
+
+### 更新
+
+跟 Claude 說「幫我更新 ac-stack」就好，它會跑下面兩行（有付費版會再多跑兩行），想自己跑也可以，在終端機貼：
+
+```
+claude plugin marketplace update agentcrew-harness
+claude plugin update ac-stack@agentcrew-harness
+```
+
+付費版再加 `claude plugin marketplace update agentcrew-pro` 與 `claude plugin update ac-stack-pro@agentcrew-pro`。更新完 `/reload-plugins` 或重開，再說一次「刷新儀表板」，知識庫裡給排程用的產生器也會換成新版。知識庫和系統卡不會被動到。
 
 ---
 
