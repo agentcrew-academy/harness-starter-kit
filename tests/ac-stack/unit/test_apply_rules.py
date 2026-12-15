@@ -81,6 +81,17 @@ class ApplyRules(SpecTestCase):
         self.assertEqual(self.state(kb)["R-04"]["decision"], "pending")
         self.assertEqual(out["ignored"], ["02 說人話 — 好像可以"], "an unreadable line is reported, not swallowed")
 
+    def test_prose_inside_the_ask_section_and_ids_in_agreed_lists_are_read_right(self):
+        kb = self.new_kb()
+        rid = self.page(kb)
+        body = ("只寫了意見、沒選採不採納（請先問我）：\n- 03｜想問\n這是補充說明\n04：另一個\n\n"
+                "明確同意建議：R-02\n沒有逐題選、照建議：01")
+        out = self.ok(self.run_script("apply_rules.py", "--kb", kb, "--reply", self.reply(rid, body))).json()
+        self.assertEqual(sorted(out["ask"]), ["R-03", "R-04"])
+        self.assertEqual(self.state(kb)["R-04"]["note"], "另一個")
+        self.assertEqual(self.state(kb)["R-02"]["by"], "user", "R-02 is the rule id, not page number 02 by accident")
+        self.assertEqual(out["ignored"], [])
+
     def test_a_reply_for_some_other_page_is_refused(self):
         kb = self.new_kb()
         self.page(kb)

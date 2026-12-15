@@ -76,7 +76,8 @@ def read_page(kb, review_id):
 
 
 def numbers(text):
-    return re.findall(r"\b(\d{2})\b", text)
+    """Page numbers (01) or rule ids (R-25) in a list line."""
+    return re.findall(r"R-\d{2,}|(?<![\d-])\d{2}(?!\d)", text)
 
 
 def parse_reply(text):
@@ -103,23 +104,23 @@ def parse_reply(text):
         if line.startswith("只寫了意見、沒選採不採納"):
             mode = "ask"
             continue
-        m = re.match(r"^(\d{2}|R-\d{2,})(?=\s|$|｜)", line)
+        m = re.match(r"^(\d{2}|R-\d{2,})(?=\s|$|｜|:|：)", line)
         if not m:
-            if not line.startswith("（"):
-                mode = None
-            continue
+            if re.match(r"^(\d|R-\d)", line):
+                ignored.append(line)
+            continue  # prose between lines neither ends nor starts a section; only headings do
         n = m.group(1)
-        if mode == "ask":
-            note = line.split("｜", 1)[1].strip() if "｜" in line else ""
-            ask[n] = note
-            continue
         if " — " in line:
             tail = line.rsplit(" — ", 1)[1]
             choice, _, note = tail.partition("｜")
-            choice = choice.strip()
-            if choice in CHOICES:
-                chosen[n] = (choice, note.strip())
+            if choice.strip() in CHOICES:
+                chosen[n] = (choice.strip(), note.strip())
                 continue
+        if mode == "ask":
+            rest = line[m.end():]
+            sep = next((c for c in ("｜", "：", ":") if c in rest), None)
+            ask[n] = rest.split(sep, 1)[1].strip() if sep else ""
+            continue
         ignored.append(line)
     return review_id, chosen, agreed, ask, untouched, ignored
 
@@ -180,6 +181,8 @@ def main():
     # a line may name the rule by its id (R-25) instead of its number on the page
     chosen = {number_of.get(k, k): v for k, v in chosen.items()}
     ask = {number_of.get(k, k): v for k, v in ask.items()}
+    agreed = [number_of.get(k, k) for k in agreed]
+    untouched = [number_of.get(k, k) for k in untouched]
     for n in ask:  # asked back wins: a rule both chosen and asked about is not decided yet
         chosen.pop(n, None)
 

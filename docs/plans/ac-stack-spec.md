@@ -290,7 +290,7 @@ Windows 實機（2026-12-10，GitHub Actions `windows-latest`，Python 3.12，�
 
 | 層 | 數量 | 指令 | 說明 |
 |---|---|---|---|
-| 1 單元 | 176 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
+| 1 單元 | 177 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
 | 2 驗證與 zip 安裝 | 11 條 | `tests/ac-stack/run_all.sh validate` | `claude plugin validate --strict`（6）與 zip 安裝（5） |
 | 3 情境 | 13 個案例＋4 個對照組 | `tests/ac-stack/run_all.sh eval` | 用模型額度；`--runs 1 --only trigger` 是省錢跑法 |
 | 4 端到端 | 4 條路（加 `--live` 多 1 條） | `tests/ac-stack/run_all.sh e2e` | Docker；免登入 |
