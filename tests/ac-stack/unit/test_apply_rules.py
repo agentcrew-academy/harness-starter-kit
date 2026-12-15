@@ -71,6 +71,16 @@ class ApplyRules(SpecTestCase):
         self.assertEqual(self.state(kb)["R-04"]["decision"], "pending")
         self.assertNotIn("先實際檢查一次", (kb / "_system" / "rules.md").read_text(encoding="utf-8"))
 
+    def test_asked_rules_survive_bullets_blank_lines_ids_and_a_stray_choice(self):
+        kb = self.new_kb()
+        rid = self.page(kb)
+        body = ("01 先講結論 — 採納\n04 假完成不算完成 — 採納\n02 說人話 — 好像可以\n\n只寫了意見、沒選採不採納（請先問我）：\n\n"
+                "- 04 假完成不算完成｜什麼叫實際檢查\n- R-03｜要問他\n\n沒有逐題選、照建議：")
+        out = self.ok(self.run_script("apply_rules.py", "--kb", kb, "--reply", self.reply(rid, body))).json()
+        self.assertEqual(sorted(out["ask"]), ["R-03", "R-04"])
+        self.assertEqual(self.state(kb)["R-04"]["decision"], "pending")
+        self.assertEqual(out["ignored"], ["02 說人話 — 好像可以"], "an unreadable line is reported, not swallowed")
+
     def test_a_reply_for_some_other_page_is_refused(self):
         kb = self.new_kb()
         self.page(kb)

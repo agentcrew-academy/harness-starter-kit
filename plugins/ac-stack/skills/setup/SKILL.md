@@ -61,7 +61,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scan_env.py" --home ~
 
 ## 他回答之後：一路做完
 
-不再停下來問。他回答時順便問的問題（例如「~/my-kb 在哪」「一定要裝 Obsidian 嗎」），先用一兩句白話答完再動手。每做完一段，用一句話說剛剛做了什麼（不用等他回應）；遇到要他決定的事，記下來放進開始使用頁，繼續往下做。
+不再停下來問。他回答時順便問的問題（例如「~/my-kb 在哪」「一定要裝 Obsidian 嗎」），先用一兩句白話答完再動手；最後交回的那則訊息開頭再答一次，因為他可能只看得到最後一則。每做完一段，用一句話說剛剛做了什麼（不用等他回應）；遇到要他決定的事，記下來放進開始使用頁，繼續往下做。
 
 - **知識庫**：有筆記庫就沿用（`kb_init.py --kb <資料夾> --today <今天> --adopt`，只新增 `_system/`，他的檔案不搬、不改、不改名）；沒有就新建 `~/my-kb`（拿掉 `--adopt`）。接著 `kb_locate.py set --data-dir "${CLAUDE_PLUGIN_DATA}" --kb <kb>`。知識庫在 git 裡，還原點就用 git；不在就用知識庫旁邊的 zip，兩種都由 `snapshot.py` 處理。
 - **舊工作坊資料**：有 `legacy-taste-system` 就跑 `migrate_legacy.py migrate --home ~ --kb <kb>`，把輸出的 `remove_yourself` 留到開始使用頁的已照辦清單。
@@ -69,7 +69,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scan_env.py" --home ~
 - **讀紀錄**：他同意才跑 `my_messages.py --claude-code --since <三十天前> --out "${TMPDIR:-/tmp}/ac-stack-my-messages.md"`（他要跳過的日期加 `--skip 開始:結束`），讀完那個檔。
 - **系統卡與證據卡**：照 `ref.py setup/system-card` 寫。從紀錄寫，不從空白問；紀錄看不出來的空格，最多挑三題放進開始使用頁問他（稱呼、「你」或「您」這類一定要問的，也放那裡）。存檔前不逐段念給他確認：系統卡是雙向門，已照辦清單寫「哪一句不像你，跟我說」。
 - **決策分流表**：照 `ref.py setup/doors` 寫，證據從紀錄與系統卡找。
-- **預設規則**：`make_review.py --from-rules "${CLAUDE_PLUGIN_ROOT}/rules/default-rules.json" --kb <kb>` 產生規則頁（拿它的 review_id），然後你照他的紀錄、系統卡與分流表逐條判斷，寫成審閱回覆檔，跑 `apply_rules.py --kb <kb> --reply <檔>`。有把握的放「NN 標題 — 採納|不採納」行；拿不準的放「只寫了意見、沒選採不採納（請先問我）：」那段，它們會記成等他回答，挑最重要的放進開始使用頁。回覆格式見 `apply_rules.py` 開頭。
+- **預設規則**：`make_review.py --from-rules "${CLAUDE_PLUGIN_ROOT}/rules/default-rules.json" --kb <kb>` 產生規則頁（拿它的 review_id），然後你照他的紀錄、系統卡與分流表逐條判斷，寫成審閱回覆檔，跑 `apply_rules.py --kb <kb> --reply <檔>`。有把握的放「NN 標題 — 採納|不採納」行；拿不準的放「只寫了意見、沒選採不採納（請先問我）：」那段，它們會記成等他回答，挑最重要的放進開始使用頁。跑完看輸出的 `ask` 是不是你要問的那幾條、`ignored` 是不是空的；不對就改回覆檔再跑一次（同一份回覆跑兩次不會重複寫）。回覆格式見 `apply_rules.py` 開頭。
 - **CLAUDE.md 那一行與讀取許可**：直接加（`claude_md_pointer.py add --file ~/.claude/CLAUDE.md --kb <kb>`、`kb_access.py add --settings ~/.claude/settings.json --kb <kb>`），會跳確認框，開場已預告。結束碼 2 是他的設定檔格式不對，不要硬改，寫進已照辦清單說這項跳過了、為什麼。他在確認框選了拒絕，就跑 `setup_state.py mark --kb <kb> --decline pointer`（或 `access`），已照辦清單寫「你沒讓我加，想加隨時說」。
 - **儀表板**：`build_dashboard.py <kb>`，打開給他看一眼。
 - **起始日**：`setup_state.py mark --kb <kb> --started <今天>`。
@@ -80,7 +80,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scan_env.py" --home ~
 
 ## 收尾：開始使用頁打開後說的話
 
-三四句就好，其餘都在頁上：
+三四句就好，其餘都在頁上。開頭先回答他這段期間順口問過的問題（資料夾在哪、某個詞是什麼意思、要不要裝某軟體），每題一兩句白話；他只看得到這最後一則，中途答過的他看不到。然後：
 
 1. 頁上「要你拍板」的幾題，回答完按「產生文字回應」貼回來，或直接用說的；沒有題目就說「沒有要你決定的事」。
 2. 接下來幾天怎麼感覺到改變：照頁上「你的一天」那幾幕，挑一兩個他最常做的時刻講。

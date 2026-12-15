@@ -16,7 +16,7 @@ when ac-stack started for him, whether he let it read his conversation logs, and
 two edits to his own Claude files he turned down, and the days he never wants read (--skip;
 the paid harvest honors them too). A declined edit counts as settled, not red.
 
---claude-md defaults to ~/.claude/CLAUDE.md, --settings to ~/.claude/settings.json and --rules to
+--claude-md defaults to CLAUDE.md, --settings to settings.json in $CLAUDE_CONFIG_DIR (else ~/.claude), and --rules to
 the plugin's rules/default-rules.json. The paid plugin's items are checked with --pro, and also
 whenever ac-stack-pro is installed next to that settings file (plugins/installed_plugins.json), so
 setup cannot end green while the paid half was never done. Exit 2: not a knowledge base.
@@ -251,8 +251,9 @@ def main():
     c = sub.add_parser("check")
     c.add_argument("--kb", required=True)
     c.add_argument("--pro", action="store_true")
-    c.add_argument("--claude-md", default=os.path.join(os.path.expanduser("~"), ".claude", "CLAUDE.md"))
-    c.add_argument("--settings", default=os.path.join(os.path.expanduser("~"), ".claude", "settings.json"))
+    home = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    c.add_argument("--claude-md", default=os.path.join(home, "CLAUDE.md"))
+    c.add_argument("--settings", default=os.path.join(home, "settings.json"))
     c.add_argument("--rules", default=os.path.join(os.path.dirname(HERE), "rules", "default-rules.json"))
     m = sub.add_parser("mark")
     m.add_argument("--kb", required=True)

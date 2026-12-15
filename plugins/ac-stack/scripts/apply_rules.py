@@ -13,6 +13,9 @@ Reply sections (same format as the 11/28 review page):
   明確同意建議：NN NN                           agreed with the default -> by "user"
   只寫了意見、沒選採不採納（請先問我）：        a comment, no choice    -> pending, listed in "ask"
   沒有逐題選、照建議：NN NN                     untouched               -> by "default"
+A rule may be named by its number on the page or its id (R-25); list bullets and blank lines
+inside a section are fine. A rule both chosen and asked about counts as asked. Numbered lines it
+could not read are printed back under "ignored" (those rules fall to the recommendation).
 A rule the owner decided before is never overridden by a later default.
 
 Writes only:
@@ -83,13 +86,12 @@ def parse_reply(text):
     if len(parts) < 3 or parts[0] != "審閱回覆":
         fail("the reply must start with 審閱回覆｜標題｜review_id")
     review_id = parts[-1].strip()
-    chosen, agreed, ask, untouched = {}, [], {}, []
+    chosen, agreed, ask, untouched, ignored = {}, [], {}, [], []
     mode = None
     for raw in lines[1:]:
-        line = raw.strip()
+        line = re.sub(r"^[-*•]\s*", "", raw.strip())
         if not line:
-            mode = None
-            continue
+            continue  # a blank line inside a section does not end it; the next heading does
         if line.startswith("明確同意建議："):
             agreed += numbers(line.split("：", 1)[1])
             mode = None
@@ -101,8 +103,10 @@ def parse_reply(text):
         if line.startswith("只寫了意見、沒選採不採納"):
             mode = "ask"
             continue
-        m = re.match(r"^(\d{2})\s", line)
+        m = re.match(r"^(\d{2}|R-\d{2,})(?=\s|$|｜)", line)
         if not m:
+            if not line.startswith("（"):
+                mode = None
             continue
         n = m.group(1)
         if mode == "ask":
@@ -115,7 +119,9 @@ def parse_reply(text):
             choice = choice.strip()
             if choice in CHOICES:
                 chosen[n] = (choice, note.strip())
-    return review_id, chosen, agreed, ask, untouched
+                continue
+        ignored.append(line)
+    return review_id, chosen, agreed, ask, untouched, ignored
 
 
 def load_state(kb):
@@ -166,10 +172,16 @@ def main():
         reply = Path(a.reply).expanduser().read_text(encoding="utf-8-sig")
     except OSError as error:
         fail("cannot read the reply: %s" % error)
-    review_id, chosen, agreed, ask, untouched = parse_reply(reply)
+    review_id, chosen, agreed, ask, untouched, ignored = parse_reply(reply)
     page = read_page(kb, review_id)
     rules = [r for r in page["rules"] if isinstance(r, dict) and r.get("id")]
     by_number = {"%02d" % (i + 1): r for i, r in enumerate(rules)}
+    number_of = {r["id"]: n for n, r in by_number.items()}
+    # a line may name the rule by its id (R-25) instead of its number on the page
+    chosen = {number_of.get(k, k): v for k, v in chosen.items()}
+    ask = {number_of.get(k, k): v for k, v in ask.items()}
+    for n in ask:  # asked back wins: a rule both chosen and asked about is not decided yet
+        chosen.pop(n, None)
 
     state = load_state(kb)
     to_ask = []
@@ -221,6 +233,7 @@ def main():
         "adopted": [rid for rid, r in state["rules"].items() if r.get("decision") == "adopted"],
         "declined": [rid for rid, r in state["rules"].items() if r.get("decision") == "declined"],
         "ask": to_ask,
+        "ignored": ignored,
         "file": str(md_path),
     }, ensure_ascii=False))
 
