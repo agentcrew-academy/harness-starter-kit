@@ -5,3 +5,5 @@
 __pycache__/
 *.pyc
 
+# Promo media (large binaries kept locally for marketing; not published)
+media/
