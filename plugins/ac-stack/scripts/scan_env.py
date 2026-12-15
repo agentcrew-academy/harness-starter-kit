@@ -10,8 +10,12 @@ Looks only at:
   H/.claude/settings.json (+ settings.local.json)   hooks
   H/.claude/skills/taste-system/      the 11/28 workshop skill and its my-taste/ data
   each --vault V                      reported as an Obsidian vault only if V/.obsidian exists
+  Obsidian's own vault list           (Library/Application Support, AppData/Roaming or .config
+                                      /obsidian/obsidian.json): the vaults he opened in Obsidian
+  H/.claude/projects/*/memory/*.md    Claude's memory notes per project (names and counts only)
+  H/.claude/projects/*/*.jsonl        conversation logs (count and date range only, never opened)
 
-Prints one JSON object: claude_md, skills, hooks, obsidian_vaults,
+Prints one JSON object: claude_md, skills, hooks, obsidian_vaults, memory, logs,
 legacy_taste_system, conflicts (kinds: legacy-taste-system, claude-md-legacy-block,
 unreadable-settings). Never writes anything. Standard library only.
 """
@@ -47,6 +51,49 @@ def legacy(home):
             if p.is_file() and not rel.startswith("_work/"):
                 files.append(rel)
     return {"found": root.is_dir(), "path": str(root), "data": str(data), "files": files}
+
+
+def obsidian_registry(home):
+    """Vaults Obsidian itself lists as opened on this computer: asking is not needed for these."""
+    for rel in ("Library/Application Support/obsidian/obsidian.json", "AppData/Roaming/obsidian/obsidian.json",
+                ".config/obsidian/obsidian.json"):
+        path = home / rel
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(read(path) or "")
+        except ValueError:
+            return []
+        vaults = data.get("vaults") if isinstance(data, dict) else None
+        out = []
+        for v in (vaults or {}).values():
+            p = v.get("path") if isinstance(v, dict) else None
+            if p and (Path(p) / ".obsidian").is_dir():
+                out.append(str(Path(p).resolve()))
+        return out
+    return []
+
+
+def memory_and_logs(home):
+    projects = home / ".claude" / "projects"
+    memory, count, days = [], 0, []
+    if projects.is_dir():
+        for proj in sorted(projects.iterdir()):
+            if not proj.is_dir():
+                continue
+            mem = proj / "memory"
+            files = sorted(p.name for p in mem.glob("*.md")) if mem.is_dir() else []
+            if files:
+                memory.append({"project": proj.name, "path": str(mem), "files": len(files)})
+            for log in proj.glob("*.jsonl"):
+                count += 1
+                try:
+                    days.append(log.stat().st_mtime)
+                except OSError:
+                    pass
+    import datetime as dt
+    span = [dt.date.fromtimestamp(t).isoformat() for t in (min(days), max(days))] if days else []
+    return memory, {"files": count, "oldest": span[0] if span else "", "newest": span[1] if span else ""}
 
 
 def scan(home, vaults):
@@ -101,6 +148,10 @@ def scan(home, vaults):
         v = Path(v).expanduser().resolve()
         if (v / ".obsidian").is_dir():
             found_vaults.append(str(v))
+    for v in obsidian_registry(home):
+        if v not in found_vaults:
+            found_vaults.append(v)
+    memory, logs = memory_and_logs(home)
 
     old = legacy(home)
     if old["found"]:
@@ -108,7 +159,7 @@ def scan(home, vaults):
                           "detail": "11/28 workshop skill found; setup can copy its data into the knowledge base"})
 
     return {"home": str(home), "claude_md": claude_md, "skills": skills, "hooks": hooks,
-            "obsidian_vaults": found_vaults, "legacy_taste_system": old, "conflicts": conflicts}
+            "obsidian_vaults": found_vaults, "memory": memory, "logs": logs, "legacy_taste_system": old, "conflicts": conflicts}
 
 
 def main():

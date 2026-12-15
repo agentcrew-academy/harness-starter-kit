@@ -5,12 +5,12 @@
     {
       "case": "setup-asks-consent-before-reading-logs",
       "file": "skills/setup/SKILL.md",
-      "heading": "## 讀對話紀錄前先取得同意"
+      "heading": "## 只停一次：開場那一則"
     },
     {
       "case": "setup-scans-before-writing",
       "file": "skills/setup/SKILL.md",
-      "heading": "## 先掃描現有環境"
+      "heading": "## 只停一次：開場那一則"
     },
     {
       "case": "review-sends-at-most-seven",

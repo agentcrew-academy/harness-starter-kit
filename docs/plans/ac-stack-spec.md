@@ -66,19 +66,21 @@ docs/plans/                         這份規格與實作計畫
 
 ### 3.1 設定（`/ac-stack:setup`）
 
-| 步驟 | 做什麼 | 寫到哪 | 要同意嗎 |
-|---|---|---|---|
-| 1 掃描 | `scan_env.py` 列出既有的 CLAUDE.md、skill、hook、Obsidian vault、11/28 舊資料，以及衝突清單 | 不寫 | 不用（唯讀） |
-| 2 說明與同意 | 用白話說明接下來會讀什麼、寫什麼；**讀對話紀錄前單獨問一次** | 不寫 | 這步就是在問 |
-| 3 選知識庫 | 新建，或「沿用現有資料夾」（只補 `_system/`，不搬不改既有檔） | 知識庫 | 要（選位置） |
-| 4 舊資料搬家 | 偵測到 11/28 的 `taste-system` 就問要不要搬；搬完請使用者自己移除舊 skill | 知識庫 | 要 |
-| 5 訪談＋讀紀錄 | 訪談；同意的話用 `my_messages.py` 只取使用者親手打的字 | 不寫 | 讀紀錄要 |
-| 6 寫系統卡 | 主卡＋證據卡 | 知識庫 `_system/taste/` | 給使用者看過再存 |
-| 7 記住位置 | `kb_locate.py set` | 外掛資料區一行 | 不用（外掛自己的地方） |
-| 8 CLAUDE.md 指標 | `claude_md_pointer.py preview` 先給看，同意才 `add` | 使用者的 CLAUDE.md 一行 | **要** |
-| 8b 讀取許可 | `kb_access.py preview` 先給看，同意才 `add`：知識庫資料夾加進使用者層級設定的 `permissions.additionalDirectories`，之後不論在哪個資料夾開 Claude（終端機或桌面版）讀知識庫都不再跳權限詢問 | 使用者 `~/.claude/settings.json` 一項 | **要**（另外問一次） |
-| 9 預設規則審閱 | `make_review.py --from-rules` 開審閱頁；使用者貼回裁決，`apply_rules.py` 寫入 | 知識庫 `_system/rules.md` | 逐條決定 |
-| 10 接付費版 | 也裝了 ac-stack-pro 時，講完收尾直接接 `ac-stack-pro:setup`；九步早就做過（剛加裝付費版）就跳過前面直接接。使用者只說一句「帶我開始用 ac-stack」，對他講話不分免費、付費（Dustin 2026-12-12） | 見付費版規格 §4 | 照付費版各步 |
+設定寫成「做完時要成立的事」，不寫步驟（Dustin 2026-12-15 拍板，起因是 Vincent 第一堂：一口氣裝完的指示和一步一停的流程打架，偏好沒問、功能沒講）。`setup_state.py check` 逐項判紅綠，全綠才算完成；模型怎麼做到由它決定，原則是查得到的不問、最後一頁再請他確認。
+
+| 終態項目 | 成立的樣子 | 寫到哪 |
+|---|---|---|
+| 知識庫 | 有筆記庫就沿用（`--adopt`），沒有就新建 | 知識庫、外掛資料區一行 |
+| 整併與還原點 | 重複合併、衝突以新的為準；拿不準的前五條進開始使用頁，其餘列「我的判斷，可以推翻」；Claude 記憶檔改成指向知識庫；之前留固定還原點，紀錄寫 `_system/migration.md` | 知識庫、記憶檔 |
+| 系統卡 | 從紀錄寫，存了再請他挑「哪一句不像你」 | `_system/taste/` |
+| 決策分流表 | 單向門（先問）與雙向門（做了再報），每個功能都讀 | `_system/doors.md` |
+| 預設規則 | 模型先替他判斷，用審閱回覆格式寫入；拿不準的記成等他回答 | `_system/rules.md`、`rules-state.json` |
+| 儀表板 | 預設三區（等你驗收、今天要你處理、在等別人），其餘摺起來，頂端是功能燈號 | `dashboard/index.html` |
+| CLAUDE.md 指標、讀取許可 | 直接加（開場已預告確認框）；他拒絕就 `mark --decline`，不算缺 | 他的 CLAUDE.md 一行、settings.json 一項 |
+| 開始使用頁 | 要你拍板（0–5 題）、你的一天（真實截圖或簡單示意圖）、已照辦清單（每件附怎麼退） | `_system/taste/reviews/*-start-*.html` |
+| 起始日 | 每日小卡與第七天健檢從這天算 | `_system/config.json` |
+
+整個設定只停一次：開場那則訊息講找到什麼、會怎麼沿用、預告確認框，並問能不能讀對話紀錄。其餘做完列進已照辦清單。已設定過的人重跑設定只補紅的項目。也裝了 ac-stack-pro 時，免費版做到開始使用頁之前接 `ac-stack-pro:setup`，它做完回來做開始使用頁；對他講話不分免費、付費。
 
 ### 3.2 送審（`/ac-stack:review`）
 
@@ -119,16 +121,19 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | D1 | `kb_locate.py` | `set\|get\|clear --data-dir D [--kb K] [--cwd C]` | `D/kb-location` | 不是知識庫拒絕（2）；沒設定過（3）；知識庫搬走了（4，stderr 帶舊路徑，不重建）；沒設定但人站在知識庫裡時，往上找標記檔也認得 |
 | K1/K2 | `kb_init.py` | `--kb K [--adopt] --today D` | 知識庫 | 輸出 JSON（`layout`、`created`）；非空資料夾沒加 `--adopt` 拒絕（2）；不准建在外掛資料夾裡（2）；`--adopt` 只新增 `_system/` 底下的檔，既有檔逐位元組不變；既有 `index.md` 被佔用時索引寫到 `_system/index.md`；重跑不變 |
 | K3 | `source_check.py` | `snapshot\|check` | 知識庫內的快照 | 證明使用者的原始資料夾只被讀過 |
-| C1 | `scan_env.py` | `--home H [--vault V …]` | 不寫 | 輸出 JSON：`claude_md`、`skills`、`hooks`、`obsidian_vaults`、`legacy_taste_system`、`conflicts`（種類：`legacy-taste-system`、`claude-md-legacy-block`、`unreadable-settings`）；只看指定的地方 |
+| C1 | `scan_env.py` | `--home H [--vault V …]` | 不寫 | 輸出 JSON：`claude_md`、`skills`、`hooks`、`obsidian_vaults`（指定的加上 Obsidian 自己記錄開過的）、`memory`（各專案記憶檔數量）、`logs`（對話紀錄數量與日期範圍，不打開）、`legacy_taste_system`、`conflicts`（種類：`legacy-taste-system`、`claude-md-legacy-block`、`unreadable-settings`）；只看指定的地方 |
 | D2 | `kb_access.py` | `preview\|add\|remove\|status --settings F --kb K` | 使用者層級的 `settings.json` | 只動 `permissions.additionalDirectories` 裡知識庫那一項（存成解析後的絕對路徑）；其他鍵與值不變；重複加等於加一次；`remove` 只拿掉那一項，因此變空的 `additionalDirectories`、`permissions` 一併拿掉；不是知識庫（沒有 `_system/ac-stack.json`）拒絕（2）；設定檔不是 JSON 物件、`permissions` 不是物件、`additionalDirectories` 不是清單都拒絕（2），一個位元組都不寫；`preview`、`status` 不寫 |
 | P1 | `claude_md_pointer.py` | `preview\|add\|remove\|status --file F [--kb K]` | 使用者的 CLAUDE.md | 只加一行、帶標記 `ac-stack:pointer`；其餘逐位元組不變；重複加等於加一次；換知識庫是取代那一行；`remove` 還原成原本的位元組；知識庫沒有系統卡時拒絕（2） |
 | M1 | `migrate_legacy.py` | `detect\|migrate --home H [--kb K]` | 知識庫 `_system/taste/` | 來源不動；不搬 `_work/`；目的地有同名不同內容就整批不搬（5）；沒有舊資料（3）；輸出要使用者自己執行的移除指示 `remove_yourself` |
 | S1 | `my_messages.py` | 沿用 11/28 版 | 不寫 | 只留使用者親手打的字，程式產生的內容全部丟掉 |
 | S2 | `card_status.py` | `--kb K --today D` | 不寫 | JSON：`exists`、`due`、`next_review` |
-| R1 | `make_review.py` | `ITEMS.json --kb K`；`--from-rules RULES.json --kb K` | 知識庫 `_system/taste/reviews/<review_id>.html` | 最後一行印出頁面路徑；超過七題拒絕；規則頁不受七題與引用系統卡的限制，並把規則清單嵌在頁面裡給 `apply_rules.py` 讀；頁面離線可開、內文不能破壞頁面、腳本是合法 JavaScript；有系統卡時每題要有 `because` 與逐字的 `card.quote` |
+| R1 | `make_review.py` | `ITEMS.json --kb K`；`--from-rules RULES.json --kb K`；`--start START.json --kb K` | 知識庫 `_system/taste/reviews/<review_id>.html` | 最後一行印出頁面路徑；超過七題拒絕；規則頁不受七題與引用系統卡的限制，並把規則清單嵌在頁面裡給 `apply_rules.py` 讀；頁面離線可開、內文不能破壞頁面、腳本是合法 JavaScript；有系統卡時每題要有 `because` 與逐字的 `card.quote`；`--start` 是開始使用頁：0–5 題且免引用系統卡、`story` 1–12 幕（圖片嵌成 data URI、限 2 MB）、`done` 每件要有 `undo`，沒有題目時不顯示回覆工具列 |
 | R2 | `apply_rules.py` | `--kb K --reply REPLY.txt` | 知識庫 `_system/rules.md`、`_system/rules-state.json` | 回覆格式沿用 11/28 審閱頁；只管 `<!-- ac-stack:rules:start -->` 到 `end` 之間；使用者選過的不被後來的預設蓋掉；只寫意見沒選的題目放進輸出的 `ask`，不代猜；別頁的回覆拒絕（2） |
 | R3 | `rules/default-rules.json` | （資料） | | `version` 形如 `2026.12`；恰好 16 條；每條有 `id`、`title`、`text`、`why`、`rec`、`tier: "free"`；不含任何私人資訊 |
-| B1 | `build_dashboard.py` | `<kb> --today D` | 知識庫 `dashboard/index.html` | stdout 一行 `masters= open= review= stray= unread= unreadable= no_todo_section=`；讀不到任何主檔或任何主檔都沒有待辦段時 `unreadable=1`、多印一行 `warning=`，頁面頂端明說讀不到而不是顯示 0 條；段落名稱（`todo_section` 等）可填一個或多個；開頭沒有 `status` 時讀標題下第一段的 `狀態:` 或「## 狀態」段的第一行；「今天與逾期」只先顯示 `focus_limit`（預設 5）條、其他待辦清單 `list_limit`（預設 10）條（專案表不摺），其餘收進點開才展開的摺疊；`projects/` 可以是指向他原主檔資料夾的轉接資料夾；知識庫內 `_system/bin/` 的副本要能不靠外掛單獨跑；知識庫裡有他自己的 `dashboard/build.py`（例如工作坊 skill 帶他改過的產生器）時，原樣轉交給它跑（呼叫端是隔離模式就照樣隔離）；它成功就到此為止，失敗就在 stderr 印 `owner-builder-failed=<碼>` 再照原版產生，頁面不會默默停在舊的；本支就是那份、或已經是轉交進來的（環境變數 `AC_STACK_DELEGATED`）時不再轉交（排程與早晨派工刷新儀表板都走這裡，不會蓋掉他加的區塊） |
+| B1 | `build_dashboard.py` | `<kb> --today D` | 知識庫 `dashboard/index.html` | stdout 一行 `masters= open= review= stray= unread= unreadable= no_todo_section=`；讀不到任何主檔或任何主檔都沒有待辦段時 `unreadable=1`、多印一行 `warning=`，頁面頂端明說讀不到而不是顯示 0 條；段落名稱（`todo_section` 等）可填一個或多個；開頭沒有 `status` 時讀標題下第一段的 `狀態:` 或「## 狀態」段的第一行；「今天要你處理」只先顯示 `focus_limit`（預設 5）條、其他待辦清單 `list_limit`（預設 10）條（專案表不摺），其餘收進點開才展開的摺疊；`projects/` 可以是指向他原主檔資料夾的轉接資料夾；知識庫內 `_system/bin/` 的副本要能不靠外掛單獨跑；知識庫裡有他自己的 `dashboard/build.py`（例如工作坊 skill 帶他改過的產生器）時，原樣轉交給它跑（呼叫端是隔離模式就照樣隔離）；它成功就到此為止，失敗就在 stderr 印 `owner-builder-failed=<碼>` 再照原版產生，頁面不會默默停在舊的；本支就是那份、或已經是轉交進來的（環境變數 `AC_STACK_DELEGATED`）時不再轉交（排程與早晨派工刷新儀表板都走這裡，不會蓋掉他加的區塊） |
+| B3 | `build_dashboard.py` 精簡版面 | （同 B1） | （同 B1） | 預設 `layout: minimal`：只先顯示等你驗收、今天要你處理、在等別人三區，其餘收進「展開全部」；他在設定檔自己選過 `blocks` 就照全版；頂端列功能燈號（系統卡、決策分流、錯題本、判例簿、背景工作、還原點）；`_system/inbox/` 的通知併進等你驗收，`day-card.md` 是頂端的每日小卡 |
+| S3 | `setup_state.py` | `check --kb K [--pro]`；`mark --kb K [--started D] [--logs yes\|no] [--decline\|--accept pointer\|access]` | `mark` 只寫 `_system/config.json` | `check` 印 JSON（`ok`、`items[key,name,ok,detail,fix]`、`features`），有紅的結束碼 1，不寫任何檔；拒絕加 CLAUDE.md 指標或讀取許可算已定；`--pro` 加背景工作與補記兩項；`mark --started` 只記第一次 |
+| V1/V2 | `snapshot.py` | `take --kb K [--label L] [--keep 14] [--pin]`；`list`；`restore --id ID [--yes]` | git：隱藏參照 `refs/ac-stack/`（不動他的分支與暫存區）；沒有 git：知識庫旁 `<名>-ac-stack-backups/` 的 zip | 輪替留最新 N 份，固定的不刪；還原前先存一份現狀，還原不刪檔、多出的列在 `extra` |
 | L1–L4 | `lessons.py` | `init\|add\|seen\|list\|due\|decide --kb K` | 知識庫 `_system/taste/lessons.md`；`decide --accept` 另寫 `_system/rules.md` 標記區塊之後的「## 從錯題本來的規則」 | L1：`add` 給新編號（`L-0001` 起、刪掉也不重用），缺標題或「以後怎麼避免」拒絕（2）；L2：`seen` 記到第二個不同日子就變「等你決定」，同一天重複不算；L3：`decide --accept` 只在標記區塊之後追加一行規則，區塊內逐位元組不變，`--decline` 只改狀態；L4：只見過一天、超過 60 天的「觀察中」在下次 `add`／`seen` 時移除並列在 `dropped`；不是知識庫、編號不存在都拒絕（2） |
 | A1 | （外掛本身） | `claude plugin validate --strict` | | 六個 skill 都在；skill 指到的檔都存在；不寫死安裝路徑；版本不是 0.0.0 |
 | E1 | 情境測試 | `tests/ac-stack/evals/run_evals.py` | | 每個指令觸發對的 skill；無關請求不觸發；設定與審閱另有四個「拿掉一段說明」的對照組（第 10 節） |
@@ -164,12 +169,16 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | 11/28 工作坊的 `taste-system` | 問要不要搬；複製不是搬移，舊資料夾留給使用者自己刪 | M1、E2 |
 | 舊 skill 寫進 CLAUDE.md 的那段 | 列為衝突告訴使用者，由使用者自己刪（那是使用者的檔案） | C1、E2 |
 
-### 7.2 外掛能寫的地方只有四處
+### 7.2 外掛能寫的地方
 
 1. 外掛自己的資料區（一行路徑）。
 2. 使用者選的知識庫（錯題本 `_system/taste/lessons.md`、它升級的規則寫在 `_system/rules.md` 標記區塊之後，都算這一處）。
-3. 使用者 `CLAUDE.md` 的那一行（要明確同意）。
-4. 使用者 `settings.json` 裡讓 AI 讀知識庫的那一項（要明確同意，另外問一次；Dustin 2026-12-10 決定開這一項，因為一週日常的體驗測試裡，學員每次重新打開 Claude 都被英文權限框嚇到）。
+3. 使用者 `CLAUDE.md` 的那一行。
+4. 使用者 `settings.json` 裡讓 AI 讀知識庫的那一項（Dustin 2026-12-10 決定開這一項，因為一週日常的體驗測試裡，學員每次重新打開 Claude 都被英文權限框嚇到）。
+5. 還原點：知識庫在 git 裡時是 `refs/ac-stack/` 底下的隱藏參照；不在 git 裡時是知識庫旁邊的 `<名>-ac-stack-backups/` 資料夾。
+6. 整併時的 Claude 記憶檔：內容搬進知識庫後改成一行指向知識庫。
+
+3、4 從 2026-12-15 起改成直接做、做了列進已照辦清單（開場預告 Claude 會跳確認框，他在框上拒絕就記成不加）；之前是先給看、同意才加。理由：寫這兩處 Claude 本來就會跳確認框，再問一次是重複打擾，而且兩處都能一句話拿掉。
 
 付費版多一處：本機排程（也要明確同意），見付費版規格。
 
@@ -281,7 +290,7 @@ Windows 實機（2026-12-10，GitHub Actions `windows-latest`，Python 3.12，�
 
 | 層 | 數量 | 指令 | 說明 |
 |---|---|---|---|
-| 1 單元 | 130 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
+| 1 單元 | 173 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
 | 2 驗證與 zip 安裝 | 11 條 | `tests/ac-stack/run_all.sh validate` | `claude plugin validate --strict`（6）與 zip 安裝（5） |
 | 3 情境 | 13 個案例＋4 個對照組 | `tests/ac-stack/run_all.sh eval` | 用模型額度；`--runs 1 --only trigger` 是省錢跑法 |
 | 4 端到端 | 4 條路（加 `--live` 多 1 條） | `tests/ac-stack/run_all.sh e2e` | Docker；免登入 |

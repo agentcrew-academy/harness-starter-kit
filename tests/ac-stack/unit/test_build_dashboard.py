@@ -210,7 +210,7 @@ class BuildDashboard(SpecTestCase):
         self.write(kb / "projects" / "a.md", "# a\n\n## 待辦\n" + "\n".join(lines) + "\n")
         self.ok(self.build(kb))
         html = self.html(kb)
-        today = re.search(r"<h2>今天與逾期.*?</section>", html, re.S).group(0)
+        today = re.search(r"<h2>今天要你處理.*?</section>", html, re.S).group(0)
         shown, hidden = today.split("<details>", 1)
         self.assertEqual(shown.count('<span class="t">'), 5)
         self.assertIn("今天要交的報告", shown)  # the owner's own work due today comes first
@@ -223,7 +223,7 @@ class BuildDashboard(SpecTestCase):
         self.write(kb / "projects" / "a.md", "# a\n\n## 待辦\n" + "\n".join(lines) + "\n")
         self.write(kb / "dashboard" / "config.json", json.dumps({"focus_limit": 12}))
         self.ok(self.build(kb))
-        today = re.search(r"<h2>今天與逾期.*?</section>", self.html(kb), re.S).group(0)
+        today = re.search(r"<h2>今天要你處理.*?</section>", self.html(kb), re.S).group(0)
         self.assertEqual(today.split("<details>", 1)[0].count('<span class="t">'), 12)
 
     def test_projects_folder_may_be_a_link_to_the_owners_own_masters(self):
@@ -285,6 +285,68 @@ class BuildDashboard(SpecTestCase):
         r = self.run_script("build_dashboard.py", empty, "--today", TODAY)
         self.assertNotEqual(r.code, 0)
         self.assertFalse((empty / "dashboard" / "index.html").exists())
+
+
+class MinimalLayout(SpecTestCase):
+    """SPEC B3 (minimal by default, Dustin 2026-12-15): three blocks up front, everything else behind one click; feature lights and the inbox show what ac-stack is doing."""
+    needs = ("build_dashboard.py", "kb_init.py")
+
+    def build(self, kb):
+        self.ok(self.run_script("build_dashboard.py", kb, "--today", TODAY))
+        return (kb / "dashboard" / "index.html").read_text(encoding="utf-8")
+
+    def kb(self):
+        kb = self.new_kb()
+        self.write(kb / "projects" / "a.md", MASTER_A)
+        self.write(kb / "projects" / "b.md", MASTER_B)
+        return kb
+
+    def test_three_blocks_up_front_and_the_rest_folded(self):
+        html = self.build(self.kb())
+        front, rest = html.split('<details class="all">', 1)
+        for title in ("等你驗收", "今天要你處理", "在等別人"):
+            self.assertIn("<h2>%s" % title, front)
+        for title in ("每件事現在到哪", "這週", "沒期限，可以先做"):
+            self.assertNotIn("<h2>%s" % title, front)
+            self.assertIn("<h2>%s" % title, rest)  # folded, not dropped
+        self.assertIn('data-layout="minimal"', html)
+
+    def test_an_owner_who_chose_his_blocks_keeps_the_full_page(self):
+        kb = self.kb()
+        self.write(kb / "dashboard" / "config.json", json.dumps({"blocks": ["projects", "today"]}))
+        html = self.build(kb)
+        self.assertNotIn('<details class="all">', html)
+        self.assertLess(html.index("<h2>每件事現在到哪"), html.index("<h2>今天要你處理"))
+        self.write(kb / "dashboard" / "config.json", json.dumps({"layout": "full"}))
+        self.assertNotIn('<details class="all">', self.build(kb))
+
+    def test_feature_lights_say_what_is_on(self):
+        kb = self.kb()
+        html = self.build(kb)
+        self.assertIn('<span class="light off">系統卡：還沒建</span>', html)
+        self.write(kb / "_system/taste/system-card.md", "---\nupdated: 2026-12-15\n---\n# 卡\n")
+        self.write(kb / "_system/doors.md", "# 決策分流\n")
+        self.write(kb / "_system/taste/precedents.md", "# 判例簿\n\n### P-0001｜2026-12-15｜不打折\n")
+        self.write(kb / "_system/schedule.json", "{}")
+        self.write(kb / "_system/logs/jobs.log", "2026-12-16 morning ok done\n")
+        html = self.build(kb)
+        self.assertIn('<span class="light on">系統卡：12/15 更新</span>', html)
+        self.assertIn('<span class="light on">決策分流：已建</span>', html)
+        self.assertIn('<span class="light on">判例簿：1 筆</span>', html)
+        self.assertIn('<span class="light on">背景工作：12/16 跑過</span>', html)
+
+    def test_inbox_reports_wait_for_his_check_and_the_day_card_is_on_top(self):
+        kb = self.kb()
+        self.write(kb / "_system/inbox/morning-2026-12-16.md", "# 早晨派工 2026-12-16\n\n做完 2 件。\n")
+        self.write(kb / "_system/inbox/day-card.md", "# 第 2 天\n\n- 今天早上看板最上面會有昨晚做完的事。\n")
+        before = tree_hash(kb / "_system")
+        html = self.build(kb)
+        review = re.search(r"<h2>等你驗收.*?</section>", html, re.S).group(0)
+        self.assertIn("早晨派工 2026-12-16", review)
+        self.assertIn("../_system/inbox/morning-2026-12-16.md", review)
+        self.assertLess(html.index("第 2 天"), html.index("<h2>等你驗收"))
+        self.assertNotIn("day-card.md", review)
+        self.assertEqual(tree_hash(kb / "_system"), before, "the inbox is read, never changed")
 
 
 if __name__ == "__main__":

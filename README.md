@@ -86,10 +86,10 @@ If you also have the paid `ac-stack-pro`: it lives in a private repository, so e
 
 Open a chat and tell Claude "help me get started with ac-stack" (or type `/ac-stack:setup`) to run the onboarding `setup`:
 
-- AI interviews you first. If you agree, it reads your chat history and writes your system card (so AI knows who you are from the first message).
-- It creates a knowledge base folder, or uses one you already have.
-- It adds one line to your `CLAUDE.md` pointing to the system card (it asks you first).
-- It goes through the default rules one by one so you decide which ones to keep.
+- It first looks at what you already have (notes vault, Claude memory, settings), tells you how it will reuse them, and asks one thing only: may it read your past chat history.
+- Then it runs to the end without interrupting you: reuses or creates the knowledge base, merges duplicate notes and to-dos into one copy (after taking a restore point), writes your system card and a decision triage table (what to ask you first, what to do and report), pre-judges the default rules for you, and adds one line to your `CLAUDE.md` pointing to the card.
+- It ends with one "getting started" page: the few calls that really need you, how your usual day changes, and everything it already did for you (each with how to undo it).
+- Already set up? Running setup again after an update only fills in what the new version added.
 
 Your personal data stays in the knowledge base folder you chose. Updating, disabling, or removing the plugin won't break it.
 
@@ -101,7 +101,7 @@ Just describe what you need and Claude will invoke them:
 - `card`: Use when your system card is due for review or you want to update it from recent chats. It only reads new history since the last update and edits the card only if you agree.
 - `review`: Review page. AI handles what it can first, then puts only the trade-offs that need your call (at most seven items) into a clickable page.
 - `kb`: Knowledge base. Creates a master file for each project (current status, to-dos, progress log) and pulls scattered to-dos back into it.
-- `dashboard`: Dashboard. Builds a single web page from your project master files showing today, overdue, this week, and items waiting on replies.
+- `dashboard`: Dashboard. Builds a single web page from your project master files showing three zones by default (waiting for your sign-off, today's to-dos, waiting on others), with the rest folded.
 - `lessons`: Mistake log. When you correct AI, it fixes the issue first and logs it. If the same mistake shows up on two different days, it asks whether to turn it into a rule.
 
 ### Already have your own system?

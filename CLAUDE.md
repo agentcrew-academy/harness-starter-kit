@@ -41,7 +41,7 @@ claude plugin marketplace add agentcrew-academy/harness-starter-kit
 claude plugin install ac-stack@agentcrew-harness
 ```
 
-Then tell them to quit Claude Code completely and reopen it, and in the new session say 「帶我開始用 ac-stack」 (or "help me get started with ac-stack"; typing `/ac-stack:setup` also works). Its own `setup` skill takes over from there: interview, system card, knowledge base folder, one line in `CLAUDE.md`. Don't do that setup yourself.
+Then tell them to quit Claude Code completely and reopen it, and in the new session say 「帶我開始用 ac-stack」 (or "help me get started with ac-stack"; typing `/ac-stack:setup` also works). Its own `setup` skill takes over from there: it asks once (may it read chat history), then sets up the knowledge base, system card, decision table, rules and dashboard on its own and ends with a getting-started page. Don't do that setup yourself.
 
 If they also have the paid version (`ac-stack-pro`, private repo `agentcrew-academy/harness-asset-pack`), follow that repo's `CLAUDE.md`; both marketplaces must be added or the paid plugin won't load. The paid repo is private: even when they are signed in to GitHub, git only uses that sign-in after `gh auth setup-git` (and `gh auth login` first if they never signed in), so have them run it before adding the paid marketplace. Installing the free plugin and then the paid one needs no reload in between; one `/reload-plugins` or a full restart after both is enough.
 

@@ -25,6 +25,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/kb_locate.py" get --data-dir "${CLAUDE_PL
 | `<kb>/index.md` | 總索引（沿用他既有資料夾的人在 `<kb>/_system/index.md`；看 `<kb>/_system/ac-stack.json` 的 `index`） |
 | `<kb>/dashboard/index.html` | 儀表板，由主檔產生，不手改 |
 
+動手改他的主檔或搬待辦之前，`<kb>/_system/doors.md` 存在就先讀：雙向門的整理直接做、做完用一句話說；單向門的先問。一次要動很多檔時先留還原點：`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/snapshot.py" take --kb <kb> --label <做什麼>`，要退回時 `snapshot.py list` 找編號、`restore --id <編號> --yes`。
+
 ## 建主檔
 
 1. 他提到的每件事各建一個 `<kb>/projects/<那件事的名稱>.md`，格式用 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ref.py" kb/master-file` 印出來看（用這一行印出來看，不要用讀檔工具直接讀外掛資料夾，那樣會跳出英文的權限詢問）。檔名用他說的中文名稱。

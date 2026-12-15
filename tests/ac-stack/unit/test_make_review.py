@@ -135,3 +135,70 @@ class DefaultRulesPage(SpecTestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+PNG_1PX = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+
+
+class StartPage(SpecTestCase):
+    """SPEC R1 (start page): the one page handed over at the end of setup: 0 to 5 calls, his day, what was done."""
+    needs = ("make_review.py", "kb_init.py")
+
+    def start(self, kb, **over):
+        spec = {
+            "items": [],
+            "story": [{"when": "早上", "title": "打開看板", "mode": "自動", "body": "看板只放三區",
+                       "feel": "不用再翻整個資料夾", "image": "shot.png"}],
+            "done": [{"what": "把兩份待辦合成一份", "why": "兩份重複八成", "undo": "跟我說「還原合併前」"}],
+        }
+        spec.update(over)
+        f = self.write(self.tmp() / "start.json", json.dumps(spec, ensure_ascii=False))
+        return self.run_script("make_review.py", "--start", f, "--kb", kb)
+
+    def kb_with_shot(self):
+        kb = self.new_kb()
+        (kb / "shot.png").write_bytes(PNG_1PX)
+        return kb
+
+    def test_start_page_carries_story_done_list_and_embedded_screenshot(self):
+        kb = self.kb_with_shot()
+        page = Path(self.ok(self.start(kb)).out.strip().splitlines()[-1])
+        self.assertIn("-start-", page.name)
+        html = page.read_text(encoding="utf-8")
+        for text in ("打開看板", "不用再翻整個資料夾", "把兩份待辦合成一份", "還原合併前", "data:image/png;base64,"):
+            self.assertIn(text, html)
+        self.assertEqual(re.findall(r"""(?:src|href)\s*=\s*["']?https?://""", html), [])
+
+    def test_zero_decisions_is_allowed_and_six_is_refused(self):
+        kb = self.kb_with_shot()
+        self.assertEqual(self.start(kb).code, 0)
+        self.assertNotEqual(self.start(kb, items=[item(i) for i in range(1, 7)]).code, 0)
+        self.assertEqual(self.start(kb, items=[item(i) for i in range(1, 6)]).code, 0)
+
+    def test_decisions_on_the_start_page_need_no_card_quote(self):
+        kb = self.kb_with_shot()
+        self.write(kb / "_system" / "taste" / "system-card.md", SYSTEM_CARD)
+        self.assertEqual(self.start(kb, items=[item(1)]).code, 0)
+
+    def test_everything_done_for_him_must_say_how_to_undo_it(self):
+        kb = self.kb_with_shot()
+        self.assertNotEqual(self.start(kb, done=[{"what": "合併待辦"}]).code, 0)
+
+    def test_needs_a_story_and_a_real_picture(self):
+        kb = self.kb_with_shot()
+        self.assertNotEqual(self.start(kb, story=[]).code, 0)
+        bad = [{"title": "t", "body": "b", "image": "missing.png"}]
+        self.assertNotEqual(self.start(kb, story=bad).code, 0)
+        self.assertEqual(list((kb / "_system" / "taste" / "reviews").glob("*.html")), [])
+
+    def test_start_page_script_is_valid_javascript(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "environment: node is needed to syntax-check the page")
+        kb = self.kb_with_shot()
+        html = Path(self.ok(self.start(kb)).out.strip().splitlines()[-1]).read_text(encoding="utf-8")
+        scripts = re.findall(r"<script(?![^>]*application/json)[^>]*>(.*?)</script>", html, flags=re.S)
+        js = self.write(self.tmp() / "page.js", scripts[-1])
+        proc = subprocess.run([node, "--check", str(js)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)

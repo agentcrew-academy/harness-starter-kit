@@ -4,6 +4,19 @@
 Usage:
   python3 make_review.py ITEMS.json --kb K               # questions that need the owner's call
   python3 make_review.py --from-rules RULES.json --kb K  # the default-rules page
+  python3 make_review.py --start START.json --kb K       # the one page handed over at the end of setup
+
+START.json (the end of setup: what needs him, his day with ac-stack, what was already done):
+{
+  "title": "開始使用 ac-stack",            # optional
+  "intro": "一句話：這頁三段怎麼看",         # optional
+  "items": [ …0 to 5 items, same shape as ITEMS.json; because/card optional… ],
+  "story_lead": "照你平常的習慣，接下來一天會這樣過",   # optional
+  "story": [{"when": "早上 9:00", "title": "打開看板", "mode": "自動"|"說一句",
+             "body": "會發生什麼", "feel": "你會感覺到的改變",
+             "image": "screenshot.png (kb-relative or absolute; embedded, ≤ 2 MB)"}],   # 1 to 12
+  "done": [{"what": "做了什麼", "why": "根據（可省）", "undo": "不要的話跟我說「……」"}]   # every one needs undo
+}
 
 ITEMS.json:
 {
@@ -34,6 +47,7 @@ line breaks or tags in the content cannot break the page. The page needs no netw
 Standard library only.
 """
 import argparse
+import base64
 import datetime as dt
 import json
 import re
@@ -54,6 +68,9 @@ CARD = Path("_system") / "taste" / "system-card.md"
 REVIEWS = Path("_system") / "taste" / "reviews"
 OPTIONS = ("採納", "不採納")
 MAX_ITEMS = 7
+MAX_START_ITEMS = 5
+MAX_IMAGE = 2 * 1024 * 1024
+IMAGE_TYPES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp", ".svg": "svg+xml"}
 
 RULES_INTRO = ("這些是預設規則。每條都已經標好建議（採納或不採納），不標記就照建議；"
                "跟建議不同的才需要點選。採納的規則會寫進你知識庫裡的 _system/rules.md，"
@@ -111,6 +128,65 @@ def check_items(items, card_text, limit=True):
     return problems
 
 
+def embed_image(kb, value, problems, where):
+    """A story picture travels inside the page, so the page opens offline and from anywhere."""
+    if not value:
+        return ""
+    path = Path(str(value)).expanduser()
+    if not path.is_absolute():
+        path = kb / path
+    kind = IMAGE_TYPES.get(path.suffix.lower())
+    if not kind or not path.is_file():
+        problems.append("%s: image not found or not png/jpg/gif/webp/svg: %s" % (where, value))
+        return ""
+    if path.stat().st_size > MAX_IMAGE:
+        problems.append("%s: image over 2 MB, shrink it first: %s" % (where, value))
+        return ""
+    return "data:image/%s;base64,%s" % (kind, base64.b64encode(path.read_bytes()).decode("ascii"))
+
+
+def start_payload(kb, data):
+    problems = []
+    items = data.get("items") or []
+    if items:
+        problems += check_items(items, None, limit=False)
+    if len(items) > MAX_START_ITEMS:
+        problems.append("%d items: the start page asks at most %d. Decide the rest yourself from the evidence "
+                        "and list them under done with why and undo" % (len(items), MAX_START_ITEMS))
+    story = data.get("story")
+    if not isinstance(story, list) or not 1 <= len(story) <= 12:
+        problems.append("story needs 1 to 12 scenes of his day")
+        story = []
+    scenes = []
+    for i, s in enumerate(story, 1):
+        if not isinstance(s, dict) or not str(s.get("title") or "").strip() or not str(s.get("body") or "").strip():
+            problems.append("story %d: title and body are required" % i)
+            continue
+        scene = {k: str(s.get(k) or "") for k in ("when", "title", "mode", "body", "feel", "image_alt")}
+        scene["image"] = embed_image(kb, s.get("image"), problems, "story %d" % i)
+        scenes.append(scene)
+    done = data.get("done") or []
+    if not isinstance(done, list):
+        problems.append("done must be a list")
+        done = []
+    for i, d in enumerate(done, 1):
+        if not isinstance(d, dict) or not str(d.get("what") or "").strip() or not str(d.get("undo") or "").strip():
+            problems.append("done %d: what and undo are required (everything done for him must be undoable)" % i)
+    if problems:
+        fail(problems)
+    return {
+        "kind": "start",
+        "title": data.get("title") or "開始使用 ac-stack",
+        "subtitle": "%d 題要你拍板" % len(items) if items else "沒有要你拍板的事",
+        "intro": data.get("intro") or "",
+        "items": items,
+        "story_title": data.get("story_title") or "你的一天",
+        "story_lead": data.get("story_lead") or "",
+        "story": scenes,
+        "done": [{k: str(d.get(k) or "") for k in ("what", "why", "undo")} for d in done],
+    }
+
+
 def rules_to_items(rules):
     items = []
     for r in rules:
@@ -142,14 +218,22 @@ def main():
     ap = argparse.ArgumentParser(description="Build a review page into the knowledge base")
     ap.add_argument("items_json", nargs="?")
     ap.add_argument("--from-rules", dest="rules_json")
+    ap.add_argument("--start", dest="start_json")
     ap.add_argument("--kb", required=True)
     a = ap.parse_args()
 
     kb = Path(a.kb).expanduser().resolve()
     if not (kb / MARKER).is_file():
         fail(["not an ac-stack knowledge base: %s" % kb])
-    if bool(a.items_json) == bool(a.rules_json):
-        fail(["give either ITEMS.json or --from-rules RULES.json"])
+    if sum(bool(x) for x in (a.items_json, a.rules_json, a.start_json)) != 1:
+        fail(["give one of ITEMS.json, --from-rules RULES.json or --start START.json"])
+
+    if a.start_json:
+        data = load_json(a.start_json)
+        if not isinstance(data, dict):
+            fail(["START.json must be an object"])
+        write_page(kb, "start", start_payload(kb, data))
+        return
 
     if a.rules_json:
         data = load_json(a.rules_json)

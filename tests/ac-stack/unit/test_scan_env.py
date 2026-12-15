@@ -91,3 +91,29 @@ class ScanEnvironment(SpecTestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class ScanWhatCanBeLookedUp(SpecTestCase):
+    """SPEC C1: what setup can look up it does not ask: Obsidian's own vault list, Claude's memory notes, how much log there is."""
+    needs = ("scan_env.py",)
+
+    def test_vaults_obsidian_already_knows_are_listed_without_asking(self):
+        h = self.tmp()
+        vault = h / "Documents" / "brain"
+        self.write(vault / ".obsidian" / "app.json", "{}")
+        self.write(h / "Library" / "Application Support" / "obsidian" / "obsidian.json",
+                   json.dumps({"vaults": {"a1": {"path": str(vault), "ts": 1}, "gone": {"path": str(h / "nope")}}}))
+        got = self.ok(self.run_script("scan_env.py", "--home", h)).json()
+        self.assertEqual(got["obsidian_vaults"], [str(vault.resolve())])
+
+    def test_counts_memory_notes_and_logs_without_reading_them(self):
+        h = self.tmp()
+        proj = h / ".claude" / "projects" / "-Users-me-work"
+        self.write(proj / "memory" / "MEMORY.md", "- [a](a.md)")
+        self.write(proj / "memory" / "a.md", "secret note")
+        self.write(proj / "s1.jsonl", '{"type":"user","message":"secret"}\n')
+        out = self.ok(self.run_script("scan_env.py", "--home", h))
+        got = out.json()
+        self.assertEqual(got["memory"], [{"project": "-Users-me-work", "path": str((proj / "memory").resolve()), "files": 2}])
+        self.assertEqual(got["logs"]["files"], 1)
+        self.assertNotIn("secret", out.out)

@@ -15,7 +15,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/kb_locate.py" get --data-dir "${CLAUDE_PL
 
 印出來的路徑就是 `<kb>`。結束碼 3 表示還沒設定：請他先做開箱設定（ac-stack 的 setup）。結束碼 4 表示知識庫被搬走了：照錯誤訊息告訴他舊位置，請他重新設定，不要自己建新的。
 
-`<kb>/_system/taste/system-card.md` 存在時先讀它，題目的「為什麼要問你」要從卡片找依據。
+`<kb>/_system/taste/system-card.md` 存在時先讀它，題目的「為什麼要問你」要從卡片找依據。`<kb>/_system/doors.md`（決策分流表）存在時也先讀：單向門的事才送審，雙向門的直接做、列進「已照辦」。
 
 ## 做頁面
 

@@ -6,6 +6,12 @@ Usage:  python3 build_dashboard.py <kb-folder> [--today YYYY-MM-DD]
 Reads   <kb>/projects/*.md            (one master file per project; projects/ may be a link
                                        to the owner's own folder of master files)
         <kb>/dashboard/config.json    (optional, the owner's layout choices)
+        <kb>/_system/inbox/*.md       (reports and reminders left for him; listed, never changed)
+        <kb>/_system/...              (only to show which ac-stack features are on, see feature_status)
+
+Default layout is "minimal": three blocks up front (waiting for his check, what needs him
+today, waiting on others) and everything else behind one "展開全部" click. An owner who set
+"blocks" in his config without "layout" keeps the full page he chose.
 Writes  <kb>/dashboard/index.html     (nothing else is ever written)
 
 When nothing can be read (no master files, or none has the to-do section the config names),
@@ -44,11 +50,13 @@ DEFAULTS = {
     "focus_limit": 5,
     "list_limit": 10,
     "blocks": ["today", "review", "projects", "week", "waiting", "anytime"],
+    "layout": "minimal",
+    "primary": ["review", "today", "waiting"],
     "titles": {
-        "review": "AI 做完，等你看",
-        "today": "今天與逾期",
+        "review": "等你驗收",
+        "today": "今天要你處理",
         "week": "這週",
-        "waiting": "等回音",
+        "waiting": "在等別人",
         "anytime": "沒期限，可以先做",
         "projects": "每件事現在到哪",
         "stray": "沒寫在主檔待辦段的待辦",
@@ -56,7 +64,7 @@ DEFAULTS = {
         "no_todo_section": "找不到待辦段的主檔",
     },
     "labels": {"me": "我", "ai": "AI 可以先做", "copy": "複製交辦指令", "copied": "已複製", "open": "打開成果",
-               "more": "其餘 %d 條，點開看"},
+               "more": "其餘 %d 條，點開看", "all": "展開全部"},
     "hide_projects": [],
     "hide_status": ["結束"],
     "mask_names": False,
@@ -85,6 +93,8 @@ def load_config(kb):
         except (ValueError, OSError) as error:
             print("config-ignored=%s (%s); using defaults" % (path, error), file=sys.stderr)
             return cfg
+        if "blocks" in user and "layout" not in user:
+            cfg["layout"] = "full"  # he chose his own blocks before the minimal layout existed
         for key, value in user.items():
             default = DEFAULTS.get(key)
             if key in SECTION_KEYS:
@@ -401,6 +411,115 @@ def focus_order(todos, today, ai_names):
     return sorted(todos, key=key)
 
 
+def front_value(text, key):
+    m = re.search(r"^%s\s*:\s*['\"]?(\d{4}-\d{2}-\d{2})" % key, text.split("\n---", 1)[0], re.M)
+    return m.group(1) if m else ""
+
+
+def last_snapshot(kb):
+    """Newest restore point: the zip index next to the knowledge base, else a hidden git ref."""
+    index = os.path.join(os.path.dirname(kb), os.path.basename(kb) + "-ac-stack-backups", "snapshots.json")
+    try:
+        with open(index, encoding="utf-8") as f:
+            rows = json.load(f)
+        if isinstance(rows, list) and rows:
+            return max(str(r.get("id", "")) for r in rows if isinstance(r, dict))
+    except (OSError, ValueError):
+        pass
+    try:
+        out = subprocess.run(["git", "for-each-ref", "--format=%(refname)", "refs/ac-stack/"], cwd=kb,
+                             capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL).stdout
+        ids = [line.rsplit("/", 1)[-1] for line in out.splitlines() if line.strip()]
+        return max(ids) if ids else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def short_day(value):
+    m = re.match(r"(\d{4})-?(\d{2})-?(\d{2})", value or "")
+    return "%d/%d" % (int(m.group(2)), int(m.group(3))) if m else ""
+
+
+def feature_status(kb):
+    """Which ac-stack features are on and when each last did something. Read-only, and it only
+    looks at files inside the knowledge base (plus the backup index next to it), so the copy in
+    _system/bin can run without the plugin. setup_state.py prints the same list."""
+    taste = os.path.join(kb, "_system", "taste")
+    out = []
+
+    def add(key, name, on, detail):
+        out.append({"key": key, "name": name, "on": bool(on), "detail": detail})
+
+    card = os.path.join(taste, "system-card.md")
+    text = read_text(card) if os.path.isfile(card) else ""
+    add("card", "系統卡", text, ("%s 更新" % short_day(front_value(text, "updated"))).strip() if text else "還沒建")
+    add("doors", "決策分流", os.path.isfile(os.path.join(kb, "_system", "doors.md")),
+        "已建" if os.path.isfile(os.path.join(kb, "_system", "doors.md")) else "還沒建")
+    lessons = read_text(os.path.join(taste, "lessons.md")) if os.path.isfile(os.path.join(taste, "lessons.md")) else ""
+    n = len(set(re.findall(r"^## (L-\d{4}) ", lessons, re.M)))
+    add("lessons", "錯題本", lessons, "%d 筆" % n if lessons else "還沒記")
+    prec = os.path.join(taste, "precedents.md")
+    if os.path.isfile(prec):
+        n = len(set(re.findall(r"^### (P-\d{4})", read_text(prec), re.M)))
+        add("precedents", "判例簿", True, "%d 筆" % n)
+    sched = os.path.join(kb, "_system", "schedule.json")
+    if os.path.isfile(sched):
+        detail = "已排，還沒跑過"
+        try:
+            with open(os.path.join(kb, "_system", "logs", "jobs.log"), encoding="utf-8", errors="replace") as f:
+                rows = [line.split() for line in f if line.strip()]
+            if rows:
+                last = rows[-1]
+                detail = "%s %s" % (short_day(last[0]), "跑過" if len(last) > 2 and last[2] == "ok" else "出錯，見工作紀錄")
+        except OSError:
+            pass
+        add("schedule", "背景工作", True, detail)
+    snap = last_snapshot(kb)
+    add("snapshot", "還原點", snap, "%s 留了一份" % short_day(snap) if snap else "還沒有")
+    return out
+
+
+def lights_html(kb):
+    chips = []
+    for f in feature_status(kb):
+        chips.append('<span class="light %s">%s：%s</span>' % ("on" if f["on"] else "off", esc(f["name"]), esc(f["detail"])))
+    return '<p class="lights">%s</p>' % "".join(chips)
+
+
+INBOX_SKIP = ("day-card.md",)
+
+
+def inbox_items(kb):
+    """Reports and reminders the scheduled jobs left in _system/inbox/, newest first, as links."""
+    folder = os.path.join(kb, "_system", "inbox")
+    if not os.path.isdir(folder):
+        return []
+    names = [n for n in os.listdir(folder) if n.endswith(".md") and n not in INBOX_SKIP]
+    names.sort(key=lambda n: os.path.getmtime(os.path.join(folder, n)), reverse=True)
+    items = []
+    for name in names:
+        title = name[:-3]
+        for line in read_text(os.path.join(folder, name)).splitlines():
+            if line.startswith("# "):
+                title = line[2:].strip()
+                break
+        items.append('<li><span class="t">%s</span><span class="m">報告</span> <a class="out" href="%s">打開</a></li>' % (
+            esc(title), esc("../_system/inbox/" + urllib.parse.quote(name))))
+    return items
+
+
+def day_card_html(kb):
+    path = os.path.join(kb, "_system", "inbox", "day-card.md")
+    if not os.path.isfile(path):
+        return ""
+    lines = [l.strip() for l in read_text(path).splitlines() if l.strip()]
+    if not lines:
+        return ""
+    head = lines[0].lstrip("# ").strip()
+    body = "".join("<p>%s</p>" % esc(l.lstrip("-* ").strip()) for l in lines[1:6])
+    return '<section class="daycard"><h2>%s</h2>%s</section>' % (esc(head), body)
+
+
 def unreadable_notice(projects, shown, cfg):
     """Why the page has nothing to show, or "" when at least one shown master has a to-do section
     (or every master is one the owner chose to hide)."""
@@ -442,6 +561,7 @@ def build(kb, today=None):
     anytime = [t for t in open_todos if not t["due"] and not t["wait"]]
     ai_names = set(cfg["ai_names"])
     titles = cfg["titles"]
+    inbox = inbox_items(kb)
     due_today = focus_order(due_today, today, ai_names)
     notice = unreadable_notice(projects, shown, cfg)
 
@@ -483,7 +603,7 @@ def build(kb, today=None):
             esc(titles["projects"]), len(rows), "".join(rows))
 
     makers = {
-        "review": lambda: block(titles["review"], [todo_item(t, kb, cfg, today) for t in review], cfg),
+        "review": lambda: block(titles["review"], inbox + [todo_item(t, kb, cfg, today) for t in review], cfg),
         "today": lambda: block(titles["today"], [todo_item(t, kb, cfg, today) for t in due_today], cfg,
                                int(cfg["focus_limit"])),
         "week": lambda: block(titles["week"], [todo_item(t, kb, cfg, today) for t in due_week], cfg),
@@ -492,11 +612,19 @@ def build(kb, today=None):
         "projects": projects_html,
         "later": lambda: block(titles.get("later", "之後到期"), [todo_item(t, kb, cfg, today) for t in later], cfg),
     }
-    parts = []
+    parts, top = [], []
     if notice:
-        parts.append('<section class="warn alert"><h2>讀不到東西，請先檢查</h2><p>%s</p></section>' % esc(notice))
+        top.append('<section class="warn alert"><h2>讀不到東西，請先檢查</h2><p>%s</p></section>' % esc(notice))
+    card = day_card_html(kb)
+    if card:
+        top.append(card)
+    minimal = cfg["layout"] != "full"
+    primary = [n for n in cfg["primary"] if n in makers] if minimal else []
     # With nothing readable, empty to-do blocks would still read as "nothing to do": leave them out.
-    parts += [makers[name]() for name in cfg["blocks"]
+    if not notice:
+        top += [makers[name]() for name in primary]
+    order = [n for n in cfg["blocks"] if n not in primary]
+    parts += [makers[name]() for name in order
               if name in makers and (not notice or name == "projects")]
     if later and "later" not in cfg["blocks"] and not notice:
         parts.append(makers["later"]())
@@ -521,6 +649,11 @@ def build(kb, today=None):
             parts.append('<section class="warn"><h2>%s <span class="n">%d</span></h2><ul>%s</ul></section>' % (
                 esc(titles[key]), len(rows), "".join(items)))
 
+    if minimal and parts:
+        body = "\n".join(top) + '\n<details class="all"><summary>%s（還有 %d 區）</summary><div class="rest">%s</div></details>' % (
+            esc(cfg["labels"]["all"]), len(parts), "\n".join(parts))
+    else:
+        body = "\n".join(top + parts)
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     counted = len(open_todos)
     if notice:
@@ -533,7 +666,9 @@ def build(kb, today=None):
         "title": esc(cfg["page_title"]),
         "stamp": stamp,
         "summary": summary,
-        "body": "\n".join(parts),
+        "body": body,
+        "lights": lights_html(kb),
+        "layout": "minimal" if minimal else "full",
         "copied": esc(cfg["labels"]["copied"]),
     }
     out_dir = os.path.join(kb, "dashboard")
@@ -586,9 +721,19 @@ th{color:var(--soft);font-weight:500;border-top:0}
 button.copy{font:inherit;font-size:13px;padding:2px 10px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
 button.copy:hover{border-color:var(--ink)}
 a.out{font-size:13px;color:var(--ink)}
+.lights{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:13px}
+.light{color:var(--ink)}
+.light::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%%;margin-right:6px;background:#3d8b5a;vertical-align:1px}
+.light.off{color:var(--soft)}
+.light.off::before{background:var(--line)}
+section.daycard{grid-column:1/-1;border-color:var(--ink)}
+section.daycard p{margin:4px 0}
+details.all{grid-column:1/-1}
+details.all>summary{font-size:15px;padding:6px 0}
+.rest{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:12px}
 </style></head><body>
-<header><h1>%(title)s</h1><p>%(stamp)s 產生 · %(summary)s · 這頁只是照抄主檔，要改內容請改主檔再重新產生</p></header>
-<main>
+<header><h1>%(title)s</h1><p>%(stamp)s 產生 · %(summary)s · 這頁只是照抄主檔，要改內容請改主檔再重新產生</p>%(lights)s</header>
+<main data-layout="%(layout)s">
 %(body)s
 </main>
 <script>
