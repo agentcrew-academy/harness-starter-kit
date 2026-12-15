@@ -3,7 +3,7 @@
 
 Usage:
   python3 setup_state.py check --kb K [--pro] [--claude-md F] [--settings F] [--rules F]
-  python3 setup_state.py mark  --kb K [--started YYYY-MM-DD] [--logs yes|no]
+  python3 setup_state.py mark  --kb K [--started YYYY-MM-DD] [--logs yes|no] [--skip START:END]
                                       [--decline pointer|access]... [--accept pointer|access]...
 
 check prints JSON {"ok": bool, "items": [{"key", "name", "ok", "detail", "fix"}], "features": [...]}
@@ -13,10 +13,14 @@ whether it is there. Read-only.
 
 mark records the owner's standing choices in <kb>/_system/config.json (the only file it writes):
 when ac-stack started for him, whether he let it read his conversation logs, and which of the
-two edits to his own Claude files he turned down. A declined edit counts as settled, not red.
+two edits to his own Claude files he turned down, and the days he never wants read (--skip;
+the paid harvest honors them too). A declined edit counts as settled, not red.
 
 --claude-md defaults to ~/.claude/CLAUDE.md, --settings to ~/.claude/settings.json and --rules to
-the plugin's rules/default-rules.json. Exit 2: not a knowledge base. Standard library only.
+the plugin's rules/default-rules.json. The paid plugin's items are checked with --pro, and also
+whenever ac-stack-pro is installed next to that settings file (plugins/installed_plugins.json), so
+setup cannot end green while the paid half was never done. Exit 2: not a knowledge base.
+Standard library only.
 """
 import argparse
 import datetime as dt
@@ -50,6 +54,13 @@ def need_kb(kb):
     if not os.path.isfile(os.path.join(kb, MARKER)):
         die("not an ac-stack knowledge base (no %s): %s" % (MARKER, kb))
     return kb
+
+
+def pro_installed(claude_dir):
+    """ac-stack-pro is in the user's installed plugins (the file Claude Code keeps)."""
+    data = read_json(os.path.join(claude_dir, "plugins", "installed_plugins.json"), {})
+    plugins = data.get("plugins") if isinstance(data, dict) else None
+    return isinstance(plugins, dict) and any(str(k).startswith("ac-stack-pro@") for k in plugins)
 
 
 def read_json(path, default):
@@ -186,7 +197,8 @@ def check(kb, pro, claude_md, settings, rules_file):
             add("backfill", "從過去紀錄補記判例與錯題", True, "他不讓讀紀錄", "")
         else:
             add("backfill", "從過去紀錄補記判例與錯題", backfill,
-                "已補" if backfill else ("補到一半" if isinstance(bf, dict) and bf else "還沒補"),
+                (("讀到 %s 就停" % str(bf["upto"])[:10] if bf.get("upto") else "一輪都沒讀就停") if bf.get("stopped") else "已補") if backfill
+                else ("補到一半" if isinstance(bf, dict) and bf else "還沒補"),
                 "他同意讀紀錄後一輪一輪跑 harvest.py digest/show/apply --backfill 到補完（ac-stack-pro:setup）；"
                 "不同意就 mark --logs no")
 
@@ -209,6 +221,17 @@ def cmd_mark(args):
         cfg.setdefault("started", args.started)
     if args.logs:
         cfg["logs"] = args.logs
+    if args.skip:
+        ranges = list(cfg.get("skip") or [])
+        for rng in args.skip:
+            try:
+                lo, hi = (dt.date.fromisoformat(x.strip()) for x in rng.split(":"))
+            except ValueError:
+                die("--skip must look like 2026-12-03:2026-12-05")
+            text = "%s:%s" % (min(lo, hi), max(lo, hi))
+            if text not in ranges:
+                ranges.append(text)
+        cfg["skip"] = ranges
     declined = set(cfg.get("declined") or [])
     declined |= set(args.decline or [])
     declined -= set(args.accept or [])
@@ -235,13 +258,14 @@ def main():
     m.add_argument("--kb", required=True)
     m.add_argument("--started")
     m.add_argument("--logs", choices=("yes", "no"))
+    m.add_argument("--skip", action="append", help="START:END, days he never wants read (repeatable)")
     m.add_argument("--decline", action="append", choices=("pointer", "access"))
     m.add_argument("--accept", action="append", choices=("pointer", "access"))
     args = ap.parse_args()
     if args.cmd == "mark":
         return cmd_mark(args)
     kb = need_kb(args.kb)
-    result = check(kb, args.pro, os.path.expanduser(args.claude_md), os.path.expanduser(args.settings),
+    result = check(kb, args.pro or pro_installed(os.path.dirname(os.path.expanduser(args.settings))), os.path.expanduser(args.claude_md), os.path.expanduser(args.settings),
                    os.path.expanduser(args.rules))
     print(json.dumps(result, ensure_ascii=False, indent=2))
     sys.exit(0 if result["ok"] else 1)

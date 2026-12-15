@@ -10,7 +10,7 @@ description: "ac-stack 開箱設定：查他現有筆記、整併重複、寫系
 設定做完，下面每一項都成立；`setup_state.py check` 逐項判紅綠，全綠才算完成。怎麼做到每一項由你決定，原則只有一條：**查得到的就不問，只在最後請他確認**。
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/setup_state.py" check --kb <kb>     # 裝了 ac-stack-pro 加 --pro
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/setup_state.py" check --kb <kb>     # 裝了 ac-stack-pro，它自己會多查付費版的項目
 ```
 
 | 項目 | 成立的樣子 |
@@ -51,7 +51,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scan_env.py" --home ~
 
 `logs.files` 是 0（這台電腦沒有紀錄）時，第 4 點改問：他在別處有沒有紀錄可以給你讀（ChatGPT、claude.ai 的匯出檔），沒有就最後問幾題。
 
-就算他說過「你直接做、不用問我」，第 4 點也要問，因為這一步會把他的私人對話送去處理。他明確同意才讀；含糊、沒回答都當作還沒同意，那就照「不讀」做下去。他的回答用 `setup_state.py mark --kb <kb> --logs yes|no` 記下來（知識庫建好之後補記）。
+就算他說過「你直接做、不用問我」，第 4 點也要問，因為這一步會把他的私人對話送去處理。他明確同意才讀；含糊、沒回答都當作還沒同意，那就照「不讀」做下去。他的回答用 `setup_state.py mark --kb <kb> --logs yes|no` 記下來，要跳過的日期每段加一個 `--skip 開始:結束`（知識庫建好之後補記）。記下來之後，付費版的補記和每天的整理也都不會讀那幾天。
 
 | scan 的 conflicts | 怎麼說 |
 |---|---|
@@ -61,7 +61,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scan_env.py" --home ~
 
 ## 他回答之後：一路做完
 
-不再停下來問。每做完一段，用一句話說剛剛做了什麼（不用等他回應）；遇到要他決定的事，記下來放進開始使用頁，繼續往下做。
+不再停下來問。他回答時順便問的問題（例如「~/my-kb 在哪」「一定要裝 Obsidian 嗎」），先用一兩句白話答完再動手。每做完一段，用一句話說剛剛做了什麼（不用等他回應）；遇到要他決定的事，記下來放進開始使用頁，繼續往下做。
 
 - **知識庫**：有筆記庫就沿用（`kb_init.py --kb <資料夾> --today <今天> --adopt`，只新增 `_system/`，他的檔案不搬、不改、不改名）；沒有就新建 `~/my-kb`（拿掉 `--adopt`）。接著 `kb_locate.py set --data-dir "${CLAUDE_PLUGIN_DATA}" --kb <kb>`。知識庫在 git 裡，還原點就用 git；不在就用知識庫旁邊的 zip，兩種都由 `snapshot.py` 處理。
 - **舊工作坊資料**：有 `legacy-taste-system` 就跑 `migrate_legacy.py migrate --home ~ --kb <kb>`，把輸出的 `remove_yourself` 留到開始使用頁的已照辦清單。
@@ -73,16 +73,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scan_env.py" --home ~
 - **CLAUDE.md 那一行與讀取許可**：直接加（`claude_md_pointer.py add --file ~/.claude/CLAUDE.md --kb <kb>`、`kb_access.py add --settings ~/.claude/settings.json --kb <kb>`），會跳確認框，開場已預告。結束碼 2 是他的設定檔格式不對，不要硬改，寫進已照辦清單說這項跳過了、為什麼。他在確認框選了拒絕，就跑 `setup_state.py mark --kb <kb> --decline pointer`（或 `access`），已照辦清單寫「你沒讓我加，想加隨時說」。
 - **儀表板**：`build_dashboard.py <kb>`，打開給他看一眼。
 - **起始日**：`setup_state.py mark --kb <kb> --started <今天>`。
-- **裝了 ac-stack-pro**（叫得出 `ac-stack-pro:setup`）：到這裡接著做它，不要叫他另外說一句話；它做完會回來做開始使用頁。
+- **裝了 ac-stack-pro**（check 印出的 `pro` 是 true，多出 `schedule`、`backfill` 等付費版項目）：到這裡接著做 `ac-stack-pro:setup`，不要叫他另外說一句話；它做完會回來做開始使用頁。付費版項目還是紅的，就不算做完。
 - **開始使用頁**：照 `ref.py setup/start-page` 做，打開給他看。
 
-最後跑一次 check（裝了 pro 加 `--pro`）。還有紅的就照 `fix` 補，補不了的（例如設定檔壞了）在收尾時講清楚。
+最後跑一次 check。還有紅的就照 `fix` 補，補不了的（例如設定檔壞了）在收尾時講清楚。
 
 ## 收尾：開始使用頁打開後說的話
 
 三四句就好，其餘都在頁上：
 
-1. 頁上「要你拍板」的幾題，回答完按「產生回覆」貼回來，或直接用說的；沒有題目就說「沒有要你決定的事」。
+1. 頁上「要你拍板」的幾題，回答完按「產生文字回應」貼回來，或直接用說的；沒有題目就說「沒有要你決定的事」。
 2. 接下來幾天怎麼感覺到改變：照頁上「你的一天」那幾幕，挑一兩個他最常做的時刻講。
 3. 想退回任何一件事，直接說「把……還原」就好；整併前的還原點一直留著。
 4. 移除外掛不會刪知識庫；CLAUDE.md 那一行和讀取許可要拿掉，請在移除外掛之前說（你會跑 `claude_md_pointer.py remove`、`kb_access.py remove`）。

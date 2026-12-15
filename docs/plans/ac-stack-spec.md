@@ -132,7 +132,7 @@ AI 先自己篩：能查證、能回復的直接做掉並列清單；只有要�
 | R3 | `rules/default-rules.json` | （資料） | | `version` 形如 `2026.12`；恰好 16 條；每條有 `id`、`title`、`text`、`why`、`rec`、`tier: "free"`；不含任何私人資訊 |
 | B1 | `build_dashboard.py` | `<kb> --today D` | 知識庫 `dashboard/index.html` | stdout 一行 `masters= open= review= stray= unread= unreadable= no_todo_section=`；讀不到任何主檔或任何主檔都沒有待辦段時 `unreadable=1`、多印一行 `warning=`，頁面頂端明說讀不到而不是顯示 0 條；段落名稱（`todo_section` 等）可填一個或多個；開頭沒有 `status` 時讀標題下第一段的 `狀態:` 或「## 狀態」段的第一行；「今天要你處理」只先顯示 `focus_limit`（預設 5）條、其他待辦清單 `list_limit`（預設 10）條（專案表不摺），其餘收進點開才展開的摺疊；`projects/` 可以是指向他原主檔資料夾的轉接資料夾；知識庫內 `_system/bin/` 的副本要能不靠外掛單獨跑；知識庫裡有他自己的 `dashboard/build.py`（例如工作坊 skill 帶他改過的產生器）時，原樣轉交給它跑（呼叫端是隔離模式就照樣隔離）；它成功就到此為止，失敗就在 stderr 印 `owner-builder-failed=<碼>` 再照原版產生，頁面不會默默停在舊的；本支就是那份、或已經是轉交進來的（環境變數 `AC_STACK_DELEGATED`）時不再轉交（排程與早晨派工刷新儀表板都走這裡，不會蓋掉他加的區塊） |
 | B3 | `build_dashboard.py` 精簡版面 | （同 B1） | （同 B1） | 預設 `layout: minimal`：只先顯示等你驗收、今天要你處理、在等別人三區，其餘收進「展開全部」；他在設定檔自己選過 `blocks` 就照全版；頂端列功能燈號（系統卡、決策分流、錯題本、判例簿、背景工作、還原點）；`_system/inbox/` 的通知併進等你驗收，`day-card.md` 是頂端的每日小卡 |
-| S3 | `setup_state.py` | `check --kb K [--pro]`；`mark --kb K [--started D] [--logs yes\|no] [--decline\|--accept pointer\|access]` | `mark` 只寫 `_system/config.json` | `check` 印 JSON（`ok`、`items[key,name,ok,detail,fix]`、`features`），有紅的結束碼 1，不寫任何檔；拒絕加 CLAUDE.md 指標或讀取許可算已定；`--pro` 加背景工作與補記兩項；`mark --started` 只記第一次 |
+| S3 | `setup_state.py` | `check --kb K [--pro]`；`mark --kb K [--started D] [--logs yes\|no] [--decline\|--accept pointer\|access] [--skip START:END]` | `mark` 只寫 `_system/config.json` | `check` 印 JSON（`ok`、`items[key,name,ok,detail,fix]`、`features`），有紅的結束碼 1，不寫任何檔；拒絕加 CLAUDE.md 指標或讀取許可算已定；`--pro`（或付費版已安裝）加背景工作與補記兩項；`--skip` 記他不要讀的日期，付費版整理也照辦；`mark --started` 只記第一次 |
 | V1/V2 | `snapshot.py` | `take --kb K [--label L] [--keep 14] [--pin]`；`list`；`restore --id ID [--yes]` | git：隱藏參照 `refs/ac-stack/`（不動他的分支與暫存區）；沒有 git：知識庫旁 `<名>-ac-stack-backups/` 的 zip | 輪替留最新 N 份，固定的不刪；還原前先存一份現狀，還原不刪檔、多出的列在 `extra` |
 | L1–L4 | `lessons.py` | `init\|add\|seen\|list\|due\|decide --kb K` | 知識庫 `_system/taste/lessons.md`；`decide --accept` 另寫 `_system/rules.md` 標記區塊之後的「## 從錯題本來的規則」 | L1：`add` 給新編號（`L-0001` 起、刪掉也不重用），缺標題或「以後怎麼避免」拒絕（2）；L2：`seen` 記到第二個不同日子就變「等你決定」，同一天重複不算；L3：`decide --accept` 只在標記區塊之後追加一行規則，區塊內逐位元組不變，`--decline` 只改狀態；L4：只見過一天、超過 60 天的「觀察中」在下次 `add`／`seen` 時移除並列在 `dropped`；不是知識庫、編號不存在都拒絕（2） |
 | A1 | （外掛本身） | `claude plugin validate --strict` | | 六個 skill 都在；skill 指到的檔都存在；不寫死安裝路徑；版本不是 0.0.0 |
@@ -290,7 +290,7 @@ Windows 實機（2026-12-10，GitHub Actions `windows-latest`，Python 3.12，�
 
 | 層 | 數量 | 指令 | 說明 |
 |---|---|---|---|
-| 1 單元 | 173 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
+| 1 單元 | 175 條 | `tests/ac-stack/run_all.sh unit` | 每支腳本一份；只透過指令列與檔案檢查，改寫內部不會壞 |
 | 2 驗證與 zip 安裝 | 11 條 | `tests/ac-stack/run_all.sh validate` | `claude plugin validate --strict`（6）與 zip 安裝（5） |
 | 3 情境 | 13 個案例＋4 個對照組 | `tests/ac-stack/run_all.sh eval` | 用模型額度；`--runs 1 --only trigger` 是省錢跑法 |
 | 4 端到端 | 4 條路（加 `--live` 多 1 條） | `tests/ac-stack/run_all.sh e2e` | Docker；免登入 |

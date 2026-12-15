@@ -103,6 +103,10 @@ class SetupState(SpecTestCase):
         self.write(kb / "_system" / "harvest" / "backfill.json", json.dumps({"complete": True}))
         r, items = self.check(kb, "--pro")
         self.assertTrue(items["backfill"]["ok"])
+        self.write(kb / "_system" / "harvest" / "backfill.json", json.dumps({"complete": True, "stopped": "2026-12-15"}))
+        r, items = self.check(kb, "--pro")
+        self.assertTrue(items["backfill"]["ok"])
+        self.assertEqual(items["backfill"]["detail"], "一輪都沒讀就停", "a stop is reported as a stop, not as done")
         self.ok(self.run_script("setup_state.py", "mark", "--kb", kb, "--logs", "no"))
         desktop = {"backend": "desktop-local", "jobs": ["morning"], "morning_at": "06:30", "confirmed": False}
         self.write(kb / "_system" / "schedule.json", json.dumps(desktop))
@@ -111,6 +115,17 @@ class SetupState(SpecTestCase):
         self.write(kb / "_system" / "schedule.json", json.dumps({"jobs": ["morning"], "morning_at": "06:30"}))
         r, items = self.check(kb, "--pro")
         self.assertEqual(r.code, 0, [i for i in items.values() if not i["ok"]])
+
+    def test_an_installed_paid_plugin_puts_its_items_on_the_list_without_being_asked(self):
+        kb = self.green()
+        r, items = self.check(kb)
+        self.assertNotIn("schedule", items)
+        md, st = self.files_
+        self.write(st.parent / "plugins" / "installed_plugins.json", json.dumps(
+            {"version": 2, "plugins": {"ac-stack-pro@agentcrew-pro": [{"version": "0.3.0"}]}}))
+        r, items = self.check(kb)
+        self.assertIn("schedule", items, "setup must not end green while the paid half was never done")
+        self.assertFalse(items["schedule"]["ok"])
 
     def test_check_writes_nothing(self):
         kb = self.green()
@@ -123,6 +138,14 @@ class SetupState(SpecTestCase):
         self.ok(self.run_script("setup_state.py", "mark", "--kb", kb, "--started", "2027-01-01"))
         cfg = json.loads((kb / "_system" / "config.json").read_text(encoding="utf-8"))
         self.assertEqual(cfg["started"], "2026-12-15")
+
+    def test_mark_records_days_he_never_wants_read(self):
+        kb = self.green()
+        for rng in ("2026-12-05:2026-12-03", "2026-12-03:2026-12-05", "2026-12-10:2026-12-10"):
+            self.ok(self.run_script("setup_state.py", "mark", "--kb", kb, "--skip", rng))
+        cfg = json.loads((kb / "_system" / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["skip"], ["2026-12-03:2026-12-05", "2026-12-10:2026-12-10"])
+        self.assertEqual(self.run_script("setup_state.py", "mark", "--kb", kb, "--skip", "12/3-12/5").code, 2)
 
     def test_not_a_knowledge_base_exits_2(self):
         self.files_ = self.files()
